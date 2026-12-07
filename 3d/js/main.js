@@ -60,6 +60,17 @@ ui.closeup.addEventListener('click', (e) => { if (e.target === ui.closeup || e.t
 // ---------- build the room ----------
 const M = makeMaterials(renderer);
 const room = buildCryoRoom(scene, M, game);
+
+// Each shadow-casting light uses one texture unit in every lit material, on top of
+// the material's own maps (up to 6). Many GPUs (e.g. Macs) allow only 16, so cap
+// the number of shadow casters to what this device supports. Priority: the light
+// over the centre bay of each wall, then the pod wall and the locker wall.
+{
+  const maxShadows = THREE.MathUtils.clamp(renderer.capabilities.maxTextures - 8, 0, room.lights.length);
+  const order = [1, 4, 7, 10, 6, 8, 0, 2, 3, 5, 9, 11];   // lights are 3 per wall, walls 1-4
+  room.lights.forEach((l) => { l.castShadow = false; });
+  order.slice(0, maxShadows).forEach((i) => { if (room.lights[i]) room.lights[i].castShadow = true; });
+}
 THREE.DefaultLoadingManager.onLoad = () => { renderer.shadowMap.needsUpdate = true; document.body.classList.add('ready'); };
 renderer.shadowMap.needsUpdate = true;
 
