@@ -1,12 +1,22 @@
-// Starlock 3D — Cryo Sleep Bay (room 01), modelled from the four wall
-// plates in Images/Cryo Room 1-4.png. Hotspot text comes from js/scenes.js.
+// Starlock 3D — Cryo Sleep Bay (room 01), textured with the original 2D art.
+//
+// Each wall uses its own painting (Images/Cryo Room 1-4.png, built into
+// textures/art/cryo_wall*.jpg by tools/extract_art.py). The painting spans
+// the whole wall, ceiling line to floor line, and every wall-mounted part is
+// placed where it appears in the painting, so it picks up its own pixels.
+// Px → metre helpers X()/Y() convert painting coordinates to wall space.
+// Hotspot text comes from js/scenes.js.
 import * as THREE from 'three';
-import {
-  ROOM, BAYS, PILASTERS, box, mesh, pipe, tube, wallShell, panelBay, bulkheadDoor, keycardReader,
-  chest, terminal, evaSuit, evaHelmet, crumpledSheet, cryoPod,
-  artMaterial, artDoor, artPanelBay, artReader,
-} from './parts.js';
-import { labelTexture, digitsTexture } from './materials.js';
+import { artMat, aBox, aPlane, aPipe, aExtrude, aCyl, aCard, chamferRect, boxUV, planarUV } from './art.js';
+
+export const ROOM = { W: 4.877, H: 2.438 }; // 16 ft x 16 ft x 8 ft
+const { W, H } = ROOM;
+const SX = W / 1800, SY = H / 842;               // painting crop x 60-1860, y 95-937
+const X = (px) => (px - 960) * SX;
+const Y = (py) => (937 - py) * SY;
+const WALL = [-W / 2, 0, W, H];                   // whole-wall texture rect
+const BAYS = [-1.646, 0, 1.646];
+const PILASTERS = [-0.862, 0.862];
 
 const CLOSEUP = {
   cryo_terminal: '../Images/closeups/Cryo%20Room%201%20Terminal%20Closeup.png',
@@ -17,167 +27,259 @@ const CLOSEUP = {
 function wallGroup(k) {
   const g = new THREE.Group();
   const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-  g.position.set(dirs[k][0] * ROOM.W / 2, 0, dirs[k][1] * ROOM.W / 2);
+  g.position.set(dirs[k][0] * W / 2, 0, dirs[k][1] * W / 2);
   g.rotation.y = -k * Math.PI / 2;
   return g;
 }
 
-function locker(M, { suit = false } = {}) {
-  const g = new THREE.Group();
-  const w = 0.6, h = 2.02, d = 0.42;
-  for (const s of [-1, 1]) {
-    box(0.05, h, d, M.trim, s * (w / 2 - 0.025), 0, 0, g);
-    box(0.012, h - 0.3, d - 0.04, M.wallDark, s * (w / 2 - 0.056), 0.1, 0.01, g);
-    for (const y of [0.22, 0.6, 1.05, 1.5, 1.8]) box(0.008, 0.022, 0.006, M.amber, s * (w / 2 - 0.053), y, d - 0.012, g, { shadow: false });
+// ---------------------------------------------------------------- walls
+function tiled(name) { const m = artMat(name, { roughness: 0.6, metalness: 0.4 }); for (const t of [m.map, m.normalMap]) if (t) t.wrapS = t.wrapT = THREE.RepeatWrapping; return m; }
+
+function plateWall(w, P, M, lights, { door = false } = {}) {
+  const S = tiled('cryo_metal_tile');
+  aPlane(W, H, 0, H / 2, 0, P, WALL, w);                         // the painting itself
+  aBox(W, 0.12, 0.06, 0, H - 0.12, 0, P, WALL, w, { side: S, tile: 0.6 });   // crown
+  aPipe(-W / 2, W / 2, 2.29, 0.075, 0.016, P, WALL, w);           // top pipe run
+  for (const px of PILASTERS) {
+    aBox(0.21, 2.26, 0.08, px, 0, 0, P, WALL, w, { side: S, tile: 0.6 });
+    aBox(0.27, 0.18, 0.12, px, 0, 0, P, WALL, w, { side: S, tile: 0.6 });   // flared foot
   }
-  box(w - 0.1, h, 0.02, M.wall, 0, 0, 0, g);            // back
-  box(w, 0.08, d, M.wallDark, 0, 0, 0, g);               // plinth
-  box(w + 0.02, 0.13, d + 0.02, M.trim, 0, h - 0.13, -0.01, g); // header
-  box(w - 0.2, 0.03, 0.01, M.trimDark, 0, h - 0.08, d + 0.012, g);
-  box(w - 0.06, 0.03, d - 0.02, M.trimDark, 0, 1.64, 0, g); // upper shelf
-  box(w - 0.06, 0.03, d - 0.02, M.trimDark, 0, 0.46, 0, g); // lower shelf
-  // lower drawer
-  box(w - 0.12, 0.3, 0.02, M.trimDark, 0, 0.11, d - 0.07, g);
-  mesh(new THREE.PlaneGeometry(0.3, 0.05), M.grille, 0, 0.2, d - 0.049, g, { uv: false });
-  // light strips
-  box(w - 0.16, 0.008, 0.03, M.lampSoft, 0, 1.632, d - 0.12, g, { shadow: false });
-  box(w - 0.16, 0.008, 0.03, M.lampSoft, 0, h - 0.138, d - 0.12, g, { shadow: false });
-  // control panel (upper compartment, right)
-  box(0.14, 0.17, 0.02, M.trimDark, 0.17, 1.69, 0.02, g);
-  mesh(new THREE.PlaneGeometry(0.12, 0.15), M.buttons, 0.17, 1.775, 0.041, g, { uv: false });
-  // hanger rod + coat hanger
-  pipe([-0.24, 1.55, 0.2], [0.24, 1.55, 0.2], 0.008, M.trim, g);
-  tube([[0, 1.55, 0.2], [0, 1.51, 0.2], [-0.15, 1.44, 0.2], [0.15, 1.44, 0.2], [0, 1.51, 0.2]], 0.004, M.trim, g, 40);
-  if (suit) {
-    const s = evaSuit(M, { helmet: false, boots: false });
-    s.scale.setScalar(0.8);
-    s.position.set(0, 0.42, 0.21);
-    g.add(s);
-    // boots on the lower shelf
-    for (const sx of [-0.07, 0.07]) {
-      box(0.09, 0.14, 0.17, M.suitDark, sx, 0.49, 0.15, g);
-      box(0.08, 0.08, 0.08, M.suitDark, sx, 0.63, 0.2, g);
-    }
-    const hm = evaHelmet(M, 0, 1.775, 0.2);
-    hm.scale.setScalar(0.75);
-    hm.rotation.y = 0.25;
-    g.add(hm);
+  for (const s of [-1, 1]) aBox(0.15, 2.26, 0.06, s * (W / 2 - 0.075), 0, 0, P, WALL, w, { side: S, tile: 0.6 });
+  const runs = [[-W / 2 + 0.15, -0.99], [0.99, W / 2 - 0.15]];
+  if (!door) runs.push([-0.757, 0.757]);
+  for (const [a, b] of runs) {
+    aBox(b - a, 0.165, 0.06, (a + b) / 2, 0, 0, P, WALL, w, { side: S, tile: 0.6 });   // plinth
+    aPipe(a, b, 0.229, 0.075, 0.018, P, WALL, w);                 // floor pipe
+  }
+  for (const bx of BAYS) {                                        // light fixtures
+    aBox(0.36, 0.035, 0.09, bx, 2.195, 0, P, WALL, w, { side: S, tile: 0.6 });
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.006, 0.05), M.lamp);
+    strip.position.set(bx, 2.193, 0.05); w.add(strip);
+    const s = new THREE.SpotLight(0xfff1de, 7, 0, 1.05, 0.85, 2);
+    s.position.set(bx, 2.16, 0.2);
+    s.target.position.set(bx, 0.7, -0.05);
+    s.shadow.mapSize.set(1024, 1024);
+    s.shadow.bias = -0.0004; s.shadow.normalBias = 0.02;
+    s.shadow.camera.near = 0.05; s.shadow.camera.far = 7;
+    w.add(s, s.target); lights.push(s);
+  }
+}
+
+// Octagonal wall panel: raised frame + inner plate, both showing the painting
+function platePanel(cx, pw, top, bottom, P, parent) {
+  const h = top - bottom, cy = (top + bottom) / 2, S = tiled('cryo_metal_tile');
+  aExtrude(chamferRect(pw - 0.1, h - 0.1, 0.16, cx, cy), 0.008, 0.003, 0, P, WALL, parent, [], S);
+  aExtrude(chamferRect(pw, h, 0.2, cx, cy), 0.03, 0.01, 0, P, WALL, parent, [chamferRect(pw - 0.16, h - 0.16, 0.165, cx, cy)], S);
+}
+
+// Bulkhead door, measured from the painting: backing, raised frame, recessed slab
+function plateDoor(P) {
+  const g = new THREE.Group(), S = tiled('cryo_metal_tile');
+  const ow = X(1198) - X(722), top = Y(203);
+  aExtrude(chamferRect(ow, top, 0.22, 0, top / 2), 0.012, 0, 0, P, WALL, g);
+  const hb = Y(930), ht = Y(245), hw = X(1158) - X(762);
+  aExtrude(chamferRect(ow, top, 0.22, 0, top / 2), 0.055, 0.012, 0, P, WALL, g, [chamferRect(hw, ht - hb, 0.13, 0, (ht + hb) / 2)], S);
+  const sb = Y(905), st = Y(282), sw = X(1122) - X(798);
+  aExtrude(chamferRect(sw, st - sb, 0.09, 0, (st + sb) / 2), 0.03, 0.006, 0.012, P, WALL, g, [], S);
+  return g;
+}
+
+// ---------------------------------------------------------------- objects
+// Locker, front-mapped from its painting crop (x0..x1, y 172..986)
+function locker(cropName, M, { w = 0.70, h = 2.18, d = 0.44 } = {}) {
+  const g = new THREE.Group();
+  const L = artMat(cropName, { roughness: 0.55, metalness: 0.4 });
+  const S = tiled('cryo_locker_inner'), o = { side: S, tile: 0.45 };
+  const R = [-w / 2, 0, w, h];
+  const y = (py) => (986 - py) * h / 814;
+  aBox(w - 0.1, h, 0.02, 0, 0, 0, L, R, g);                                  // back (shows the painted interior)
+  for (const s of [-1, 1]) {
+    aBox(0.05, h, d, s * (w / 2 - 0.025), 0, 0, L, R, g, o);                 // posts
+    aBox(0.012, h - 0.3, d - 0.04, s * (w / 2 - 0.056), 0.14, 0.01, S, R, g, o); // inner sides
+  }
+  aBox(w, h - y(228), d, 0, y(228), 0, L, R, g, o);                          // header
+  aBox(w - 0.06, y(315) - y(335), d - 0.02, 0, y(335), 0, L, R, g, o);       // upper shelf
+  aBox(w - 0.06, y(790) - y(805), d - 0.02, 0, y(805), 0, L, R, g, o);       // lower shelf
+  aBox(w, y(935), d, 0, 0, 0, L, R, g, o);                                   // plinth
+  for (const yy of [y(228) - 0.008, y(335) - 0.008]) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.006, 0.03), M.lampSoft);
+    s.position.set(0, yy, d - 0.12); g.add(s);
   }
   return g;
 }
 
-export function buildCryoRoom(scene, M, game) {
-  const { W, H } = ROOM;
-  const lights = [];
-  const hotspots = [];
-  const obstacles = [];   // world-space { minX, maxX, minZ, maxZ } or { x, z, r }
+// Footlocker chest: front from its painting, sides/top tiled from the same metal; lid opens
+function chest(cropName, { w = 0.84, h = 0.46, d = 0.45 } = {}) {
+  const g = new THREE.Group();
+  const front = artMat(cropName, { roughness: 0.5, metalness: 0.45 });
+  const side = artMat(cropName + '_side', { roughness: 0.65, metalness: 0.4, repeat: [0.5, 1.07] });   // 2x2 mirrored tile ≈ 0.56 x 0.26 m
+  const mats = [side, side, side, side, front, side];
+  const hb = h * 0.74, R = [-w / 2, 0, w, h];
+  const make = (y0, y1) => {
+    const geo = new THREE.BoxGeometry(w, y1 - y0, d).translate(0, (y0 + y1) / 2, 0);
+    const front = planarUV(geo.clone(), R).attributes.uv;
+    boxUV(geo, 0.28);
+    const n = geo.attributes.normal, uv = geo.attributes.uv;
+    for (let i = 0; i < n.count; i++) if (n.getZ(i) > 0.5) uv.setXY(i, front.getX(i), front.getY(i));
+    return geo;
+  };
+  const body = new THREE.Mesh(make(0, hb), mats); body.castShadow = body.receiveShadow = true; g.add(body);
+  const inside = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.06, d - 0.06).rotateX(-Math.PI / 2).translate(0, hb + 0.001, 0),
+    new THREE.MeshStandardMaterial({ color: 0x0b0c0d, roughness: 0.9 }));
+  g.add(inside);
+  const pivot = new THREE.Group(); pivot.position.set(0, hb, -d / 2); g.add(pivot);
+  const lidGeo = make(hb, h).translate(0, -hb, d / 2);
+  const lid = new THREE.Mesh(lidGeo, mats); lid.castShadow = lid.receiveShadow = true; pivot.add(lid);
+  g.userData.lid = pivot; g.userData.open = 0; g.userData.target = 0;
+  return g;
+}
 
+// Cryo pod, front-mapped from its painting crop (400 x 787 px = 0.952 x 2.0 m)
+function pod(cropName, M, { glass = false } = {}) {
+  const g = new THREE.Group();
+  const P = artMat(cropName, { roughness: 0.45, metalness: 0.5 });
+  const Pin = artMat(cropName, { roughness: 0.55, metalness: 0.3, side: THREE.BackSide });
+  const R = [-0.476, 0, 0.952, 2.0];
+  const open = THREE.MathUtils.degToRad(52);
+  aCyl(0.46, 0.46, 0.30, 0, P, R, g);                                        // base
+  aCyl(0.43, 0.44, 0.06, 0.30, P, R, g);                                     // step
+  aCyl(0.39, 0.39, 0.01, 0.355, P, R, g, { zv: [0.39, 0.18, -0.39, 0.241] }); // floor
+  aCyl(0.42, 0.42, 1.46, 0.36, P, R, g, { open: true, ts: open, tl: Math.PI * 2 - open * 2 }); // shell
+  aCyl(0.40, 0.40, 1.46, 0.36, Pin, R, g, { open: true, ts: open, tl: Math.PI * 2 - open * 2 }); // padded inside
+  for (const s of [-1, 1]) aBox(0.05, 1.46, 0.05, s * 0.335, 0.36, 0.23, P, R, g);            // door posts
+  aCyl(0.44, 0.44, 0.18, 1.82, P, R, g);                                     // cap
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.01, 0.05), M.lampSoft);
+  lamp.position.set(0, 1.81, -0.2); g.add(lamp);
+  if (glass) {
+    const gm = artMat(cropName, { roughness: 0.18, metalness: 0.15, normal: false });
+    aCyl(0.415, 0.415, 1.46, 0.36, gm, R, g, { open: true, ts: -open - 0.05, tl: open * 2 + 0.1, shadow: false });
+  }
+  return g;
+}
+
+function hose(points, M) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.2);
+  const len = curve.getLength();
+  const mat = artMat('cryo_hose', { roughness: 0.6, metalness: 0.2, repeat: [1, 1] });
+  const geo = new THREE.TubeGeometry(curve, Math.ceil(len * 30), 0.045, 12);
+  const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len / 1.8);   // texture repeats every 1.8 m
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+// ---------------------------------------------------------------- floor & ceiling
+function strips(scene, name, depth, y, faceDown, tileName, tile) {
+  const mat = artMat(name, { roughness: faceDown ? 0.7 : 0.45, metalness: faceDown ? 0.3 : 0.45, side: THREE.DoubleSide });
+  for (let k = 0; k < 4; k++) {
+    const g = wallGroup(k); scene.add(g);
+    const pos = [-W / 2, y, 0, W / 2, y, 0, W / 2 - depth, y, depth, -W / 2 + depth, y, depth];
+    const uv = [0, 1, 1, 1, (W - depth) / W, 1 - depth / depth, depth / W, 0];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array(4).fill([0, faceDown ? -1 : 1, 0]).flat(), 3));
+    geo.setIndex(faceDown ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]);
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; g.add(m);
+  }
+  const c = W - depth * 2;
+  const tm = artMat(tileName, { roughness: faceDown ? 0.7 : 0.45, metalness: faceDown ? 0.3 : 0.45, repeat: [c / tile[0], c / tile[1]], side: THREE.DoubleSide });
+  const centre = new THREE.Mesh(new THREE.PlaneGeometry(c, c).rotateX(faceDown ? Math.PI / 2 : -Math.PI / 2).translate(0, y, 0), tm);
+  centre.receiveShadow = true; scene.add(centre);
+}
+
+// ================================================================= room
+export function buildCryoRoom(scene, M, game) {
+  const lights = [], hotspots = [], obstacles = [], animated = [];
   const hs = (obj, def) => { obj.userData.hotspot = def; hotspots.push(obj); return obj; };
   const message = (text) => () => game.message(text);
   const closeup = (key, text) => () => game.closeup(CLOSEUP[key], text);
-
-  // local rectangle → world AABB obstacle
   const blockRect = (wall, x0, x1, z0, z1) => {
     wall.updateMatrixWorld(true);
     const pts = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => new THREE.Vector3(x, 0, z).applyMatrix4(wall.matrixWorld));
-    obstacles.push({ minX: Math.min(...pts.map(p => p.x)), maxX: Math.max(...pts.map(p => p.x)), minZ: Math.min(...pts.map(p => p.z)), maxZ: Math.max(...pts.map(p => p.z)) });
+    obstacles.push({ minX: Math.min(...pts.map((p) => p.x)), maxX: Math.max(...pts.map((p) => p.x)), minZ: Math.min(...pts.map((p) => p.z)), maxZ: Math.max(...pts.map((p) => p.z)) });
   };
   const blockCircle = (wall, x, z, r) => {
     wall.updateMatrixWorld(true);
     const p = new THREE.Vector3(x, 0, z).applyMatrix4(wall.matrixWorld);
     obstacles.push({ x: p.x, z: p.z, r });
   };
+  const openableChest = (wall, cropName, x, label, msg) => {
+    const c = chest(cropName); c.position.set(x, 0, 0.355); wall.add(c);
+    hs(c, { id: cropName, label, onClick: () => {
+      if (!c.userData.target) { c.userData.target = 1; game.sfx('drawerOpen'); }
+      game.message(msg);
+    } });
+    animated.push(c);
+    blockRect(wall, x - 0.42, x + 0.42, 0.13, 0.58);
+    return c;
+  };
 
-  // ---------------- floor + ceiling ----------------
-  const floor = mesh(new THREE.PlaneGeometry(W, W), M.floor, 0, 0, 0, scene, { shadow: false });
-  floor.rotation.x = -Math.PI / 2;
-  const ceil = mesh(new THREE.PlaneGeometry(W, W), M.ceiling, 0, H, 0, scene, { shadow: false });
-  ceil.rotation.x = Math.PI / 2;
-  for (const t of [-0.85, 0.85]) {
-    box(W, 0.07, 0.14, M.wallDark, 0, H - 0.07, t - 0.07, scene);
-    const b = box(0.14, 0.07, W, M.wallDark, t, H - 0.07, -W / 2, scene);
-  }
-  for (let k = 0; k < 4; k++) {
-    const g = wallGroup(k);
-    const v = mesh(new THREE.PlaneGeometry(1.1, 0.22), M.grille, 0, H - 0.001, 0.75, g, { uv: false, shadow: false });
-    v.rotation.x = Math.PI / 2;
-    // floor grate (dark pit + mesh + trim)
-    const pit = mesh(new THREE.PlaneGeometry(0.9, 0.32), M.void, 0, 0.002, 1.3, g, { uv: false, shadow: false });
-    pit.rotation.x = -Math.PI / 2;
-    const gr = mesh(new THREE.PlaneGeometry(0.9, 0.32), M.grate, 0, 0.006, 1.3, g, { shadow: false });
-    gr.rotation.x = -Math.PI / 2;
-    for (const s of [-1, 1]) {
-      box(0.94, 0.008, 0.02, M.trimDark, 0, 0, 1.3 + s * 0.17 - 0.01, g);
-      box(0.02, 0.008, 0.34, M.trimDark, s * 0.46, 0, 1.3 - 0.17, g);
+  // floor, ceiling, beams
+  strips(scene, 'cryo_floor_strip', 1.0, 0.001, false, 'cryo_floor_tile', [0.87, 0.51]);
+  strips(scene, 'cryo_ceiling_strip', 0.56, H - 0.001, true, 'cryo_ceiling_tile', [0.5, 0.42]);
+  for (const t of [-1.17, 1.17]) {
+    for (const along of [0, 1]) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(along ? 0.2 : W, 0.1, along ? W : 0.2), M.trimDark);
+      b.position.set(along ? t : 0, H - 0.05, along ? 0 : t); b.castShadow = true; b.receiveShadow = true; scene.add(b);
     }
-    scene.add(g);
   }
 
   // ---------------- WALL 1 — terminal + crew lockers ----------------
   {
     const w = wallGroup(0); scene.add(w);
-    w.add(wallShell(M, lights));
-    w.add(panelBay(M, 0));
-    const t = terminal(M); t.position.set(0, 1.36, 0.035); w.add(t);
-    hs(t, { id: 'terminal', label: 'Cryo control terminal', onClick: closeup('cryo_terminal', 'The cryo control terminal. (The interactive terminal from the 2D game would open here.)') });
-    const xs = [-1.91, -1.29, 1.29, 1.91];
+    const P = artMat('cryo_wall1', { roughness: 0.58, metalness: 0.35 });
+    plateWall(w, P, M, lights);
+    platePanel(0, X(1200) - X(720), Y(205), Y(835), P, w);
+    // terminal: the high-resolution close-up art on a bezel box
+    const tw = X(1182) - X(741), th = Y(338) - Y(574), tx = (X(1182) + X(741)) / 2, ty = Y(574);
+    const T = artMat('cryo_terminal', { roughness: 0.35, metalness: 0.4, emissive: 0.3 });
+    const term = aBox(tw, th, 0.06, tx, ty, 0.03, T, [tx - tw / 2, ty, tw, th], w);
+    hs(term, { id: 'terminal', label: 'Cryo control terminal', onClick: closeup('cryo_terminal', 'The cryo control terminal. (The interactive terminal from the 2D game would open here.)') });
+    const xs = [-2.09, -1.385, 1.385, 2.09], crops = ['cryo_locker1', 'cryo_locker2', 'cryo_locker4', 'cryo_locker4'];
     xs.forEach((x, i) => {
-      const L = locker(M, { suit: i === 2 });
-      L.position.set(x, 0, 0.02); w.add(L);
-      if (i === 2) hs(L, { id: 'eva_suit', label: 'EVA suit', onClick: message("Your EVA suit. The others that should be hanging here are gone — either in use, or missing.") });
-      blockRect(w, x - 0.31, x + 0.31, 0, 0.46);
+      const L = locker(crops[i], M); L.position.set(x, 0, 0.0); w.add(L);
+      blockRect(w, x - 0.35, x + 0.35, 0, 0.46);
+      if (i === 2) {
+        // spacesuit (+ boots) and helmet cut out of the painting, standing inside the locker
+        aCard('cryo_suit', 0.55, 1.195, -0.03, 1.10, 0.2, L);
+        aCard('cryo_helmet', 0.231, 0.204, -0.172, 1.897, 0.22, L);
+        hs(L, { id: 'eva_suit', label: 'EVA suit', onClick: message('Your EVA suit. The others that should be hanging here are gone — either in use, or missing.') });
+      }
     });
-    blockRect(w, -W / 2, W / 2, 0, 0.14);
+    blockRect(w, -W / 2, W / 2, 0, 0.13);
   }
 
   // ---------------- WALL 2 — Science Lab door ----------------
-  // Door, wall panels and card reader are textured with surfaces cut from
-  // Images/Cryo Room 2.png (straightened, lighting evened out). The left
-  // panel uses the right panel mirrored, because the painted left panel
-  // already contains the coat rack and jacket that are modelled in 3D here.
   {
     const w = wallGroup(1); scene.add(w);
-    w.add(wallShell(M, lights, { gap: [-0.69, 0.69] }));
-    w.add(artPanelBay(artMaterial('cryo2_panel_m'), BAYS[0]));
-    w.add(artPanelBay(artMaterial('cryo2_panel'), BAYS[2]));
-    const door = artDoor(artMaterial('cryo2_door'));
-    w.add(door);
+    const P = artMat('cryo_wall2', { roughness: 0.58, metalness: 0.35 });
+    plateWall(w, P, M, lights, { door: true });
+    for (const s of [-1, 1]) platePanel(s * 1.646, X(590) - X(115), Y(203), Y(838), P, w);
+    const door = plateDoor(P); w.add(door);
     hs(door, { id: 'lab_door', label: 'Door — 02: Science Lab', onClick: message('The door is sealed. A card reader is mounted on the panel to the right.') });
-    const rd = artReader(artMaterial('cryo2_reader', { roughness: 0.4 }), M); rd.position.set(0.8, 0.96, 0.1); w.add(rd);
+    const rd = new THREE.Group(); w.add(rd);
+    aBox(X(1237) - X(1203), Y(533) - Y(640), 0.03, X(1220), Y(640), 0, P, WALL, rd);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.08, 0.004), M.ledRed);
+    led.position.set(X(1219.5), Y(575), 0.032); rd.add(led);
     hs(rd, { id: 'lab_keycard_reader', label: 'Keycard reader — Science Lab', onClick: message('A keycard reader. Label: 02 — SCIENCE LAB.') });
-    // coat rack + foil jacket
-    box(0.52, 0.07, 0.025, M.trimDark, -1.6, 1.7, 0.016, w);
-    for (let i = 0; i < 5; i++) {
-      const x = -1.8 + i * 0.1;
-      pipe([x, 1.735, 0.04], [x, 1.735, 0.085], 0.009, M.trim, w);
-      pipe([x, 1.735, 0.085], [x, 1.765, 0.095], 0.008, M.trim, w);
-    }
-    const jacketPoly = [[-0.05, 0], [0.05, 0], [0.12, -0.07], [0.15, -0.12], [0.16, -0.5], [0.12, -0.55],
-      [0.1, -0.3], [0.1, -0.56], [-0.1, -0.56], [-0.1, -0.3], [-0.12, -0.55], [-0.16, -0.5], [-0.15, -0.12], [-0.12, -0.07]];
-    const jk = new THREE.Group();
-    const front = crumpledSheet(jacketPoly, 0.34, 0.58, M.foil, 0.012);
-    front.position.z = 0.035; jk.add(front);
-    const back = crumpledSheet(jacketPoly, 0.34, 0.58, M.foil, 0.01);
-    back.position.z = 0.0; jk.add(back);
-    jk.position.set(-1.5, 1.74, 0.07); jk.rotation.z = 0.04;
-    w.add(jk);
+    // coat rack (painted hooks) + foil jacket cut out of the painting
+    aBox(X(547) - X(205), Y(322) - Y(392), 0.05, (X(205) + X(547)) / 2, Y(392), 0, artMat('cryo_rack', { roughness: 0.5, metalness: 0.5 }), [X(205), Y(392), X(547) - X(205), Y(322) - Y(392)], w);
+    const jk = aCard('cryo_jacket', X(532) - X(362), Y(378) - Y(678), (X(362) + X(532)) / 2, (Y(378) + Y(678)) / 2, 0.065, w);
+    jk.material.roughness = 0.35; jk.material.metalness = 0.7;
     hs(jk, { id: 'foil_jacket', label: 'Metallic foil jacket', onClick: message('A metallic thermal jacket — standard issue for warming the body after cryo sleep. The layered foil lining holds heat quickly.') });
-    // floor lockers 001 / 002
-    const c1 = chest(M, digitsTexture('001')); c1.position.set(-1.6, 0, 0.3); w.add(c1);
-    hs(c1, { id: 'chest2_001', label: 'Locker 001 — your locker', onClick: message('Your locker. Empty.') });
-    const c2 = chest(M, digitsTexture('002')); c2.position.set(1.6, 0, 0.3); w.add(c2);
-    hs(c2, { id: 'chest2_002', label: 'Locker 002 — Reyes', onClick: message("Reyes' locker. Inside, a folded piece of paper covered in symbols you don't recognise.") });
-    blockRect(w, -W / 2, W / 2, 0, 0.14);
-    blockRect(w, -1.9, -1.3, 0, 0.5);
-    blockRect(w, 1.3, 1.9, 0, 0.5);
+    openableChest(w, 'cryo_chest001', -1.48, 'Locker 001 — your locker', 'Your locker. Empty.');
+    openableChest(w, 'cryo_chest002', 1.52, 'Locker 002 — Reyes', "Reyes' locker. Inside, a folded piece of paper covered in symbols you don't recognise.");
+    blockRect(w, -W / 2, W / 2, 0, 0.13);
   }
 
   // ---------------- WALL 3 — cryo pods ----------------
   {
     const w = wallGroup(2); scene.add(w);
-    w.add(wallShell(M, lights));
-    for (const x of BAYS) w.add(panelBay(M, x));
-    const px = [-1.65, -0.55, 0.55, 1.65];
+    const P = artMat('cryo_wall3', { roughness: 0.58, metalness: 0.35 });
+    plateWall(w, P, M, lights);
+    for (const x of BAYS) platePanel(x, X(590) - X(115), Y(203), Y(838), P, w);
+    const px = [-1.48, -0.555, 0.37, 1.295];
     const msgs = [
       ['pod1', 'Pod 01 — your pod', 'Your pod. The lid is up and the inside is still cold.'],
       ['pod2', 'Pod 02', 'The pod is empty.'],
@@ -185,47 +287,49 @@ export function buildCryoRoom(scene, M, game) {
       ['pod4', 'Pod 04', "Someone is inside, sealed in an EVA suit. Looks dead — but you're not sure."],
     ];
     px.forEach((x, i) => {
-      const p = cryoPod(M, { open: i < 3, occupant: i === 3 });
+      const p = pod(`cryo_pod${i + 1}`, M, { glass: i === 3 });
       p.position.set(x, 0, 0.5); w.add(p);
       hs(p, { id: msgs[i][0], label: msgs[i][1], onClick: message(msgs[i][2]) });
-      blockCircle(w, x, 0.5, 0.45);
+      blockCircle(w, x, 0.5, 0.47);
     });
-    // floor hose from pod 1 to the left wall
-    tube([[-1.65 - 0.43, 0.05, 0.5], [-2.2, 0.045, 0.42], [-2.32, 0.045, 0.25], [-2.36, 0.05, 0.1]], 0.035, M.rubber, w, 32);
-    // wiring access box + conduit (pod 4 → box → ceiling)
-    const wb = new THREE.Group();
-    box(0.18, 0.2, 0.07, M.trimDark, 0, 0, 0, wb);
-    box(0.15, 0.17, 0.01, M.void, 0, 0.015, 0.065, wb);
-    tube([[-0.05, 0.03, 0.07], [-0.02, 0.07, 0.075], [-0.04, 0.12, 0.072]], 0.005, M.wireRed, wb, 12);
-    tube([[0.0, 0.03, 0.07], [0.03, 0.06, 0.078], [0.01, 0.1, 0.074]], 0.005, M.wireYellow, wb, 12);
-    tube([[0.05, 0.16, 0.07], [0.02, 0.13, 0.078], [0.04, 0.1, 0.074]], 0.005, M.wireOrange, wb, 12);
-    tube([[-0.05, 0.17, 0.07], [-0.03, 0.15, 0.076], [-0.045, 0.135, 0.074]], 0.005, M.wireRed, wb, 12);
-    box(0.012, 0.012, 0.006, M.copper, -0.04, 0.125, 0.07, wb);
-    box(0.012, 0.012, 0.006, M.copper, 0.012, 0.1, 0.071, wb);
-    wb.position.set(2.22, 0.82, 0.1); w.add(wb);
+    const wb = aBox(0.30, 0.41, 0.1, 2.28, 0.455, 0, artMat('cryo_wirebox', { roughness: 0.5, metalness: 0.45 }), [2.13, 0.455, 0.30, 0.41], w);
     hs(wb, { id: 'wiring_box', label: 'Wiring access panel', onClick: message("A small panel hangs open beside pod 4, exposing a bundle of wiring. Each connection has been cleanly severed — this wasn't an accident. Maybe the right materials could bridge the breaks.") });
-    tube([[1.65 + 0.43, 0.05, 0.5], [2.22, 0.06, 0.36], [2.24, 0.15, 0.17], [2.24, 0.5, 0.15], [2.23, 0.82, 0.14]], 0.03, M.rubber, w, 40);
-    tube([[2.23, 1.02, 0.14], [2.24, 1.5, 0.15], [2.24, 2.2, 0.15]], 0.03, M.rubber, w, 24);
-    blockRect(w, -W / 2, W / 2, 0, 0.14);
+    w.add(hose([[2.3, 2.44, 0.13], [2.3, 1.6, 0.13], [2.29, 0.9, 0.13], [2.28, 0.87, 0.1]], M));
+    w.add(hose([[2.28, 0.45, 0.1], [2.3, 0.3, 0.14], [2.25, 0.07, 0.3], [2.0, 0.06, 0.45], [1.76, 0.08, 0.5]], M));
+    w.add(hose([[-1.94, 0.08, 0.5], [-2.2, 0.06, 0.45], [-2.33, 0.06, 0.25], [-2.4, 0.07, 0.12]], M));
+    blockRect(w, -W / 2, W / 2, 0, 0.13);
+    blockRect(w, 2.1, 2.44, 0, 0.3);
   }
 
   // ---------------- WALL 4 — Shuttle Bay door ----------------
   {
     const w = wallGroup(3); scene.add(w);
-    w.add(wallShell(M, lights, { gap: [-0.69, 0.69] }));
-    w.add(panelBay(M, BAYS[0], { hatch2: true }));
-    w.add(panelBay(M, BAYS[2], { hatch: 'left' }));
-    const door = bulkheadDoor(M, 'Door — 04: Shuttle Bay', labelTexture('04: SHUTTLE BAY'));
-    w.add(door);
+    const P = artMat('cryo_wall4', { roughness: 0.58, metalness: 0.35 });
+    plateWall(w, P, M, lights, { door: true });
+    for (const s of [-1, 1]) platePanel(s * 1.646, X(590) - X(115), Y(203), Y(838), P, w);
+    const door = plateDoor(P); w.add(door);
     hs(door, { id: 'shuttle_door', label: 'Door — 04: Shuttle Bay', onClick: message('SEALED. Label: 04 — SHUTTLE BAY. The bay beyond is exposed to vacuum. Opening this would kill you.') });
-    const c3 = chest(M, digitsTexture('003')); c3.position.set(-1.6, 0, 0.3); w.add(c3);
+    const c3 = chest('cryo_chest003'); c3.position.set(-1.49, 0, 0.355); w.add(c3);
     hs(c3, { id: 'chest4_003', label: 'Locker 003 — Tarn', onClick: closeup('cryo_chest_combo', "Tarn's locker. A combination lock holds it shut.") });
-    const c4 = chest(M, digitsTexture('004')); c4.position.set(1.6, 0, 0.3); w.add(c4);
-    hs(c4, { id: 'chest4_004', label: 'Locker 004 — Vance', onClick: message("Vance's locker. At the bottom, tucked flat: a sheet of clear acetate covered in lines and numbers — some kind of technical diagram.") });
-    blockRect(w, -W / 2, W / 2, 0, 0.14);
-    blockRect(w, -1.9, -1.3, 0, 0.5);
-    blockRect(w, 1.3, 1.9, 0, 0.5);
+    blockRect(w, -1.91, -1.07, 0.13, 0.58);
+    openableChest(w, 'cryo_chest004', 1.50, 'Locker 004 — Vance', "Vance's locker. At the bottom, tucked flat: a sheet of clear acetate covered in lines and numbers — some kind of technical diagram.");
+    blockRect(w, -W / 2, W / 2, 0, 0.13);
   }
 
-  return { lights, hotspots, obstacles };
+  // chest lids swing open over ~0.6 s
+  const update = (dt) => {
+    let moving = false;
+    for (const c of animated) {
+      const u = c.userData;
+      if (u.open !== u.target) {
+        u.open = Math.min(u.target, u.open + dt / 0.6);
+        const e = 1 - Math.pow(1 - u.open, 3);
+        u.lid.rotation.x = -e * THREE.MathUtils.degToRad(100);
+        moving = true;
+      }
+    }
+    return moving;
+  };
+
+  return { lights, hotspots, obstacles, update };
 }

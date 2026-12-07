@@ -27,6 +27,13 @@
     #message.show { opacity: 1; }
     #help { position: fixed; left: 16px; bottom: 14px; font-size: 12px; letter-spacing: .08em; color: rgba(160,210,235,.65); }
     #help b { color: var(--hud-blue); font-weight: normal; border: 1px solid var(--hud-blue-dim); padding: 0 5px; margin: 0 2px; }
+    #sound-btn { position: fixed; right: 16px; top: 10px; width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+      background: var(--hud-bg); border: 1px solid var(--hud-blue-dim); color: var(--hud-blue); font-size: 16px; z-index: 6; }
+    #sound-panel { position: fixed; right: 16px; top: 52px; padding: 12px 16px; background: var(--hud-bg-strong);
+      border: 1px solid var(--hud-blue-dim); font-size: 12px; letter-spacing: .1em; display: none; z-index: 6; }
+    #sound-panel.show { display: block; }
+    #sound-panel label { display: grid; grid-template-columns: 70px 140px; align-items: center; gap: 8px; margin: 4px 0; color: #bfe3f2; }
+    #sound-panel input { accent-color: var(--hud-blue); }
     #title { position: fixed; left: 16px; top: 12px; font-size: 12px; letter-spacing: .25em; color: rgba(160,210,235,.6); }
     #closeup { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: none; place-items: center; z-index: 5; }
     #closeup.show { display: grid; }
@@ -46,6 +53,11 @@
 <body>
   <canvas id="view"></canvas>
   <div class="vignette"></div>
+  <button id="sound-btn" aria-label="Sound settings" title="Sound">♪</button>
+  <div id="sound-panel">
+    <label>MUSIC <input id="vol-music" type="range" min="0" max="1" step="0.05"></label>
+    <label>EFFECTS <input id="vol-fx" type="range" min="0" max="1" step="0.05"></label>
+  </div>
   <div id="title">STARLOCK · 3D PROTOTYPE · 01: CRYO SLEEP BAY</div>
   <div id="hover-label"></div>
   <div id="message"><span id="message-text"></span></div>

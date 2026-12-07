@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeMaterials } from './materials.js';
-import { ROOM } from './parts.js';
-import { buildCryoRoom } from './cryo_room.js';
+import { buildCryoRoom, ROOM } from './cryo_room.js';
+import { setAnisotropy } from './art.js';
+import * as Sound from './audio.js';
 
 // ---------- renderer / scene / camera ----------
 const canvas = document.getElementById('view');
@@ -11,7 +12,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.25;
+renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;   // the room is static: bake shadows once
@@ -20,9 +21,9 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.5;
-scene.add(new THREE.HemisphereLight(0xc3ccd6, 0x2a2a2a, 0.85));
-const fill = new THREE.PointLight(0xdfe8f0, 6, 0, 2); fill.position.set(0, 2.3, 0); scene.add(fill);
+scene.environmentIntensity = 0.35;
+scene.add(new THREE.HemisphereLight(0xc3ccd6, 0x2a2a2a, 0.55));
+const fill = new THREE.PointLight(0xdfe8f0, 3, 0, 2); fill.position.set(0, 2.3, 0); scene.add(fill);
 
 const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 30);
 camera.rotation.order = 'YXZ';
@@ -36,18 +37,21 @@ const ui = {
   closeupImg: document.getElementById('closeup-img'),
   closeupText: document.getElementById('closeup-text'),
 };
-let msgTimer = 0, typeTimer = 0;
+let msgTimer = 0, typeTimer = 0, typing = false;
+const stopTyping = () => { if (typing) { typing = false; Sound.typewriterStop(); } clearInterval(typeTimer); };
 const game = {
   message(text) {
-    clearTimeout(msgTimer); clearInterval(typeTimer);
+    clearTimeout(msgTimer); stopTyping();
     ui.msg.classList.add('show');
     let i = 0; ui.msgText.textContent = '';
+    typing = true; Sound.typewriterStart();       // typewriter clicks while the text types out
     typeTimer = setInterval(() => {
       ui.msgText.textContent = text.slice(0, ++i);
-      if (i >= text.length) clearInterval(typeTimer);
+      if (i >= text.length) stopTyping();
     }, 14);
     msgTimer = setTimeout(() => ui.msg.classList.remove('show'), 4500 + text.length * 30);
   },
+  sfx(name) { Sound.play(name); },
   closeup(src, text) {
     ui.closeupImg.src = src;
     ui.closeupText.textContent = text || '';
@@ -58,6 +62,7 @@ const game = {
 ui.closeup.addEventListener('click', (e) => { if (e.target === ui.closeup || e.target.id === 'closeup-close') ui.closeup.classList.remove('show'); });
 
 // ---------- build the room ----------
+setAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
 const M = makeMaterials(renderer);
 const room = buildCryoRoom(scene, M, game);
 
@@ -183,11 +188,26 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const moved = updatePlayer(dt);
+  if (room.update(dt)) renderer.shadowMap.needsUpdate = true;   // chest lids moving
   if (moved || pointerDirty) { updateHover(); pointerDirty = false; }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// ---------- sound settings (shares saved levels with the 2D game) ----------
+{
+  const btn = document.getElementById('sound-btn'), panel = document.getElementById('sound-panel');
+  const music = document.getElementById('vol-music'), fx = document.getElementById('vol-fx');
+  music.value = Sound.getMusic(); fx.value = Sound.getEffects();
+  music.addEventListener('input', () => Sound.setMusic(music.value));
+  fx.addEventListener('input', () => Sound.setEffects(fx.value));
+  fx.addEventListener('change', () => Sound.play('drawerOpen'));
+  btn.addEventListener('click', (e) => { e.stopPropagation(); panel.classList.toggle('show'); });
+  canvas.addEventListener('pointerdown', () => panel.classList.remove('show'));
+  // keep arrow keys from nudging the sliders while walking
+  for (const r of [music, fx]) r.addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow')) { e.preventDefault(); r.blur(); } });
+}
 
 // exposed for testing in the console
 window.__starlock = { scene, camera, player, renderer, room, keys, updatePlayer };
