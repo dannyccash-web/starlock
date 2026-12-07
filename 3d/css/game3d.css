@@ -1,0 +1,55 @@
+/* Starlock 3D — additions to the 2D game's css/style.css */
+
+#view3d { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: block; cursor: default; }
+#view3d.hot { cursor: pointer; }
+.cursor-equipped #view3d, .cursor-equipped #view3d.hot { cursor: inherit; }
+
+/* subtle vignette over the 3D view (a div right after the canvas, under the HUD) */
+.vignette3d { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.5) 100%); }
+
+.hover-label {
+  position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; white-space: nowrap;
+  padding: 7px 14px; font: 500 20px/1.2 "Eurostile", "Bahnschrift", system-ui, sans-serif; letter-spacing: 0.04em;
+  color: var(--hud-blue); background: var(--hud-bg); border: 1px solid var(--frame-stroke); border-radius: 3px;
+  opacity: 0; transition: opacity 120ms ease;
+}
+.hover-label.show { opacity: 1; }
+
+.loading3d {
+  position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: #000;
+  color: var(--hud-blue); font: 500 26px/1 "Eurostile", "Bahnschrift", system-ui, sans-serif; letter-spacing: 0.4em;
+  transition: opacity 700ms ease;
+}
+.loading3d.done { opacity: 0; pointer-events: none; }
+
+.help3d {
+  position: absolute; left: 110px; bottom: 30px; font: 500 17px/1 "Eurostile", "Bahnschrift", system-ui, sans-serif;
+  letter-spacing: 0.08em; color: rgba(160, 210, 235, 0.6); pointer-events: none;
+}
+.help3d b { color: var(--hud-blue); font-weight: 500; border: 1px solid var(--hud-blue-dim); padding: 1px 7px; margin: 0 2px; border-radius: 3px; }
+body.zoomed .help3d { opacity: 0; }
+
+/* Close-up laid over a 3D screen: no backdrop, the UI layer is moved onto the screen every frame */
+.closeup.face-mode { background: transparent; pointer-events: none; }
+.closeup.face-mode .closeup-image, .closeup.face-mode .closeup-back { display: none; }
+.closeup.face-mode .closeup-html { transform-origin: 0 0; }
+.closeup.face-mode .closeup-html.active { pointer-events: none; }
+.closeup.face-mode .closeup-html.active > * { pointer-events: auto; }
+/* Close-up art fading in over the zoomed view */
+.closeup.flat-mode { opacity: 0; transition: opacity 450ms ease; }
+.closeup.flat-mode.shown { opacity: 1; }
+
+/* one exit for every zoom-in: the down chevron (also Esc / any arrow key) */
+#closeup-down { display: none !important; }
+#zoom-exit { display: none; z-index: 9; }
+body.zoomed #zoom-exit { display: block; }
+body.zoomed .inventory { bottom: 96px; }
+.inventory:empty { display: none; }
+
+/* the start screen's space view drifts slowly behind the porthole */
+.start-bg-space-tile { width: 100%; height: 100%; object-fit: cover; left: 0; animation: space-drift 60s ease-out forwards; }
+@keyframes space-drift {
+  from { transform: scale(1.08) translate(1.5%, 0.6%); }
+  to   { transform: scale(1.0) translate(0, 0); }
+}

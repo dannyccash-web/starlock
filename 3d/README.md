@@ -1,7 +1,8 @@
-# Starlock — 3D prototype
+# Starlock 3D
 
-A real-time 3D version of room 01 (Cryo Sleep Bay), built with
-[three.js](https://threejs.org) and loaded from a CDN, so there's still **no build
+The full Starlock game in real-time 3D: start screen, the Cryo Sleep Bay and the
+Science Lab, every puzzle, inventory, menu, sound and saving from the 2D game.
+Built with [three.js](https://threejs.org) loaded from a CDN, so there's **no build
 step** and it runs on GitHub Pages like the 2D game.
 
 ## Play
@@ -11,73 +12,93 @@ step** and it runs on GitHub Pages like the 2D game.
   `http://localhost:8080/3d/` (opening the file directly won't work — browsers
   block ES modules from `file://`).
 
-**Controls:** ← → turn · ↑ ↓ walk · move the mouse to see labels · click to interact
-· Esc closes a close-up · ♪ (top right) sets music / effects volume.
+**Controls:** ← → turn · ↑ ↓ walk · click anything to step in and look closer ·
+Esc, any arrow key or the ⌄ button steps back · the on-screen ‹ › arrows turn 90° ·
+☰ opens the inventory / settings menu · D shows the click areas (debug).
 
-Clicking the **cryo control terminal** zooms the camera in until the screen fills the
-view and mounts the 2D game's own interactive terminal (`../js/cryo_terminal.js`,
-pod list → pod detail → OPEN POD) right on the 3D screen. Esc, ↓ or the ❯ button
-steps back. The page loads that script unchanged (a two-line shim collects its
-controller) and pulls the terminal's styles out of `../css/style.css`, so edits to the
-2D terminal show up here automatically. Eye height is 1.45 m.
+Clicking an object zooms the camera onto it before it reacts: chests open in front
+of you, pod 4 swings its glass door round, the lab cabinet's doors open, and so on.
+Clicking a **screen** (cryo terminal, card-upgrade terminal, specimen monitor, mission
+log monitor, backlit display) fills the view with the 3D screen and lays the 2D game's
+own interactive UI exactly over it. The combination lock and the workbench fade in
+their close-up art over the zoomed view.
 
-## What's here
+The **sliding door** between the rooms opens as you walk up to it once it's unlocked
+and closes behind you; its window is clear glass, so you can see from one room into
+the other. Clicking the open door walks you through. The bridge door opens onto a
+dark corridor ("room coming soon").
+
+## How it fits with the 2D game
+
+`3d/index.html` uses `<base href="../">`, so it loads the 2D game's files unchanged:
+`js/scenes.js` (all rooms, hotspots, items, close-ups), `js/audio.js`,
+`js/typewriter.js`, `js/inventory.js`, every close-up controller, `js/save.js`,
+`js/ui.js`, `js/main.js` (start screen) and `css/style.css`. The only swap is the
+engine: `3d/js/engine3d.js` replaces `js/engine.js` with the same API and the same
+action rules, and hands drawing to the 3D view. Puzzle logic, text and items are
+therefore edited in one place for both versions, and the 3D and 2D games share the
+same save (Continue works across them).
+
+Every hotspot in `js/scenes.js` gets an invisible click volume in 3D, placed from its
+painted rectangle (`CRYO_HS` / `LAB_HS` in `cryo.js` / `lab.js` say how deep each
+one is, or give an explicit box). Hotspots that share a rectangle share a volume and
+the first one whose `showIf`/`hideIf` passes is used, exactly like the 2D game.
+
+## Files
 
 ```
 3d/
-  index.html            HUD, styles, import map for three.js
-  js/main.js            renderer, lighting, arrow-key movement + collision, hover/click, sound panel
-  js/cryo_room.js       the Cryo Sleep Bay: walls, lockers, pods, chests, floor, ceiling, hotspots
-  js/art.js             building blocks that map the original art onto 3D parts
-  js/audio.js           soundtrack + sound effects (same files and saved volumes as the 2D game)
-  js/materials.js       light strips, LEDs, ceiling-beam steel
-  textures/art/         textures generated from the game's own images (+ _n normal maps)
-  tools/extract_art.py  builds textures/art from ../Images
+  index.html             start screen + game screen (2D game's HUD) + script order
+  css/game3d.css         3D-only styles (hover label, zoom/close-up modes, loading)
+  js/engine3d.js         game engine (2D API: flags, actions, close-ups, messages, saving)
+  js/main.js             renderer, movement + collision, picking, zoom-ins, doors, room tracking
+  js/world.js            both rooms, the shared door, click volumes, walkable areas
+  js/cryo.js             Cryo Sleep Bay: lockers, pods, chests, terminal
+  js/lab.js              Science Lab: workbench, rack, display, coat stand, terminals, desk, cabinet
+  js/kit.js              shared room parts: painted walls, panels, door frames, sliding slab, floors
+  js/art.js              helpers that map the original art onto 3D parts
+  js/materials.js        light strips, LEDs, glass, ceiling-beam steel
+  textures/art/          room textures generated from ../Images (+ _n normal maps)
+  textures/ui/           start-screen art (porthole frame with a transparent window, space view)
+  tools/extract_art.py   builds the cryo textures
+  tools/extract_lab.py   builds the lab, extra cryo-state and start-screen textures
+  tools/artlib.py        shared helpers for the two scripts
 ```
 
-Units are metres: the room is 4.877 × 4.877 m (16 × 16 ft) with a 2.438 m (8 ft)
-ceiling; eye height is 1.62 m. Wall numbering matches `js/scenes.js`
-(0 terminal, 1 Science Lab door, 2 pods, 3 Shuttle Bay door).
+Units are metres: each room is 4.877 × 4.877 m (16 × 16 ft) with a 2.438 m (8 ft)
+ceiling; eye height is 1.45 m. The lab sits beyond cryo wall 2 with a 0.3 m wall
+between them. Wall numbering matches `js/scenes.js`.
 
 ## The original art as textures
 
-Everything in the room is textured with the 2D game's own images:
+- **Walls** — `Images/Cryo_Room_N.jpg` and `Images/Science_Lab_N.jpg` (3840 × 2160) are
+  painted straight-on with the same layout, so each painting is mapped onto its wall
+  with one scale and every wall-mounted part (pilasters, panels, door frames, pipes,
+  light fixtures, card readers) sits where it is painted and shows its own pixels.
+- **Furniture** — lockers, pods, chests, benches, cabinets, desk, rack and stands use
+  crops of the art, mapped on from the front. Lab furniture only exists in the original
+  overlay PNGs, which are colour-graded to match the new plates (a per-channel curve
+  fitted from the pixel-aligned old/new walls). Pieces standing out from the wall are
+  sized with the painter's own perspective (camera 3.5 m from the wall, horizon at
+  y = 576), so a bench 0.57 m out keeps its painted size.
+- **Screens** use the high-resolution close-up art, with the close-up's proportions, so
+  the 2D UI lines up on them.
+- **Figures** (the EVA suits, the lab coat) are cut out and given real volume from a
+  rounded depth profile of their silhouette (`*_depth.png`).
+- **Floor and ceiling** are straightened out of the perspective strips at the bottom
+  and top of the paintings.
 
-- **Walls** — each `Images/Cryo_Room_N.jpg` (the 3840 × 2160 moody versions; the
-  script falls back to the original `Cryo Room N.png`) is painted straight-on with the same
-  layout, so the whole painting (ceiling line to floor line) is mapped onto its 3D
-  wall with one scale, and every wall-mounted part — pilasters, panels, doors, pipes,
-  plinth, crown, light fixtures, card reader — is placed where it appears in the
-  painting, so it shows its own painted pixels. Sides of parts use a metal tile cut
-  from the same art.
-- **Objects** — lockers, pods, chests, terminal and wiring box each get their own
-  crop, mapped on from the front. The terminal uses the high-resolution close-up.
-  The spacesuit, helmet and foil jacket are cut out of the art and stand in the
-  scene. The suits are given real volume: a rounded depth profile is computed from
-  each silhouette (`*_depth.png`) and built into a closed relief mesh. Pod 4 has a
-  clear glass door with the suit (helmet on) standing inside. Art that only exists in
-  the older, brighter style (pods, chests, terminal close-up) is colour-graded to match
-  the new plates using the pixel-aligned old/new walls.
-- **Floor and ceiling** — straightened out of the perspective at the bottom/top of
-  the paintings, using the painter's camera position worked out from the floor tile
-  seams (3.5 m from the wall, 1.045 m high, horizon at y = 576).
-- Light pools painted into the art are evened out so the 3D lights don't double
-  them, and normal maps are generated so painted grooves and bolts catch the light.
+Rebuild the textures after changing the art (needs `pip install opencv-python numpy`):
 
-To rebuild after changing the art: `pip install opencv-python numpy`, then from
-`3d/` run `python3 tools/extract_art.py ../Images textures/art`.
+```
+cd 3d
+python3 tools/extract_art.py ../Images textures/art
+python3 tools/extract_lab.py ../Images textures
+```
 
-## Sound
+## Performance notes
 
-`js/audio.js` plays the files in `../audio/`, the same way the 2D game does: the
-soundtrack loops (starting on the first click or key press, as browsers require),
-the typewriter clicks while a message types out, and the drawer sound plays when a
-footlocker opens. Volume levels are saved under the same keys as the 2D game.
-
-## Not yet connected
-
-Inventory, items and flags, door unlocking, the interactive terminal and combo-lock
-puzzles (their close-up images show instead), and saving.
-
-Testing helpers: `?wall=1..4` starts facing that wall; `&back=0.9` steps back from
-centre. `window.__starlock` exposes the scene in the console.
+Lights over each bay cast real shadows, but only in the room you're in, and only as
+many as the GPU has texture units for (many Macs allow 16 per material). Shadows are
+re-rendered only while something moves. The only third-party texture is the CC0
+brushed steel on the ceiling beams (see `textures/CREDITS.md`).

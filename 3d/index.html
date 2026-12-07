@@ -1,57 +1,14 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Starlock — 3D Prototype (Cryo Sleep Bay)</title>
-  <style>
-    :root {
-      --hud-blue: #6cd0ff; --hud-blue-dim: #2a6e8c;
-      --hud-bg: rgba(8, 16, 24, 0.78); --hud-bg-strong: rgba(4, 10, 18, 0.92);
-      --font: "Eurostile", "Bahnschrift", "Segoe UI", system-ui, sans-serif;
-      --warn-red: #ff5050; --frame-stroke: rgba(120, 200, 240, 0.55); --font-mono: "Courier New", monospace;
-    }
-    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--font); color: #d8eef8; }
-    #view { display: block; width: 100vw; height: 100vh; }
-    .vignette { position: fixed; inset: 0; pointer-events: none;
-      background: radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 50%, rgba(0,0,0,0.55) 100%); }
-    #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #000; letter-spacing: .3em;
-      color: var(--hud-blue); font-size: 14px; transition: opacity .8s; }
-    body.ready #loading { opacity: 0; pointer-events: none; }
-    #hover-label { position: fixed; left: 0; top: 0; pointer-events: none; padding: 5px 10px; font-size: 14px;
-      background: var(--hud-bg); border: 1px solid var(--hud-blue-dim); color: var(--hud-blue);
-      letter-spacing: .04em; opacity: 0; transition: opacity .12s; white-space: nowrap; }
-    #hover-label.show { opacity: 1; }
-    #message { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); width: min(820px, 86vw);
-      background: var(--hud-bg-strong); border: 1px solid var(--hud-blue-dim); box-shadow: 0 0 24px rgba(108,208,255,.12);
-      padding: 16px 22px; font-size: 17px; line-height: 1.45; opacity: 0; transition: opacity .25s; pointer-events: none; }
-    #message.show { opacity: 1; }
-    #help { position: fixed; left: 16px; bottom: 14px; font-size: 12px; letter-spacing: .08em; color: rgba(160,210,235,.65); }
-    #help b { color: var(--hud-blue); font-weight: normal; border: 1px solid var(--hud-blue-dim); padding: 0 5px; margin: 0 2px; }
-    #sound-btn { position: fixed; right: 16px; top: 10px; width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
-      background: var(--hud-bg); border: 1px solid var(--hud-blue-dim); color: var(--hud-blue); font-size: 16px; z-index: 6; }
-    #sound-panel { position: fixed; right: 16px; top: 52px; padding: 12px 16px; background: var(--hud-bg-strong);
-      border: 1px solid var(--hud-blue-dim); font-size: 12px; letter-spacing: .1em; display: none; z-index: 6; }
-    #sound-panel.show { display: block; }
-    #sound-panel label { display: grid; grid-template-columns: 70px 140px; align-items: center; gap: 8px; margin: 4px 0; color: #bfe3f2; }
-    #sound-panel input { accent-color: var(--hud-blue); }
-    /* interactive terminal overlay: a 1920x1080 layer (2D-game coordinates) moved onto the 3D screen */
-    #term-stage { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 4; overflow: hidden; }
-    #term-stage.show { display: block; }
-    #term-layer { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; pointer-events: none; }
-    #term-layer > * { pointer-events: auto; }
-    #term-exit { position: fixed; left: 50%; bottom: 18px; width: 54px; height: 40px; transform: translateX(-50%) rotate(90deg);
-      background: var(--hud-bg); border: 1px solid var(--hud-blue-dim); color: var(--hud-blue); font-size: 22px; cursor: pointer; pointer-events: auto; }
-    #term-exit:hover { color: #fff; }
-    #title { position: fixed; left: 16px; top: 12px; font-size: 12px; letter-spacing: .25em; color: rgba(160,210,235,.6); }
-    #closeup { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: none; place-items: center; z-index: 5; }
-    #closeup.show { display: grid; }
-    #closeup figure { margin: 0; position: relative; max-width: 88vw; }
-    #closeup img { max-width: 88vw; max-height: 76vh; display: block; border: 1px solid var(--hud-blue-dim); }
-    #closeup figcaption { margin-top: 12px; font-size: 15px; color: #cfe8f4; text-align: center; }
-    #closeup-close { position: absolute; top: -14px; right: -14px; width: 32px; height: 32px; border-radius: 50%;
-      background: var(--hud-bg-strong); color: var(--hud-blue); border: 1px solid var(--hud-blue-dim); cursor: pointer; font-size: 16px; }
-  </style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Starlock 3D</title>
+  <!-- Everything below resolves from the repository root, so the 3D game reuses the
+       2D game's data, audio, images, styles and puzzle code as-is. -->
+  <base href="../" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="3d/css/game3d.css" />
   <script type="importmap">
     { "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -60,41 +17,105 @@
   </script>
 </head>
 <body>
-  <canvas id="view"></canvas>
-  <div class="vignette"></div>
-  <button id="sound-btn" aria-label="Sound settings" title="Sound">♪</button>
-  <div id="sound-panel">
-    <label>MUSIC <input id="vol-music" type="range" min="0" max="1" step="0.05"></label>
-    <label>EFFECTS <input id="vol-fx" type="range" min="0" max="1" step="0.05"></label>
+  <div id="stage" class="stage">
+    <!-- START SCREEN: a slowly drifting view of space through the porthole -->
+    <section id="start-screen" class="screen active">
+      <div class="start-bg-space" aria-hidden="true">
+        <img class="start-bg-space-tile" src="3d/textures/ui/start_space.jpg" alt="" />
+      </div>
+      <img class="start-bg" src="3d/textures/ui/start_frame.webp" alt="" />
+      <div class="start-content">
+        <img class="start-logo" src="Images/starlock_logo_2.png" alt="Starlock" />
+        <button id="continue-button" class="start-btn start-btn--continue hidden" type="button" data-tw-text="CONTINUE">CONTINUE</button>
+        <button id="start-button" class="start-btn" type="button" data-tw-text="START">START</button>
+      </div>
+    </section>
+
+    <!-- GAME SCREEN -->
+    <section id="game-screen" class="screen">
+      <canvas id="view3d" width="1920" height="1080"></canvas>
+      <div class="vignette3d"></div>
+      <div id="hover-label" class="hover-label"></div>
+
+      <!-- Close-ups. Screens: the interactive UI is laid over the 3D screen the camera
+           has zoomed onto (face-mode). Others: the close-up art fades in (flat-mode). -->
+      <div id="closeup" class="closeup hidden">
+        <img id="closeup-image" class="closeup-image" alt="" />
+        <div id="closeup-hotspots" class="closeup-hotspots"></div>
+        <div id="closeup-html" class="closeup-html"></div>
+        <button id="closeup-back" class="closeup-back" type="button">&larr; Back</button>
+        <button id="closeup-down" class="turn-arrow turn-down hidden" type="button" aria-label="Back out of close-up">&#10095;</button>
+      </div>
+
+      <button id="arrow-left" class="turn-arrow turn-left" type="button" aria-label="Turn left">&#10094;</button>
+      <button id="arrow-right" class="turn-arrow turn-right" type="button" aria-label="Turn right">&#10095;</button>
+      <button id="zoom-exit" class="turn-arrow turn-down" type="button" aria-label="Step back" title="Step back (Esc / arrow keys)">&#10095;</button>
+
+      <div id="message-bar" class="message-bar"></div>
+      <div id="inventory" class="inventory"></div>
+      <div class="help3d"><b>&larr;</b><b>&rarr;</b> turn &nbsp; <b>&uarr;</b><b>&darr;</b> walk &nbsp;&middot;&nbsp; click things to look closer</div>
+
+      <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
+      <div id="equipped-indicator" class="equipped-indicator hidden" aria-live="polite">
+        <span class="eq-label" data-tw-text="Equipped">Equipped</span>
+        <span class="eq-icon" aria-hidden="true"></span>
+        <span class="eq-name"></span>
+      </div>
+
+      <aside id="game-menu" class="game-menu" aria-label="Game menu" aria-hidden="true">
+        <header class="game-menu-header">
+          <h2 data-tw-text="Menu">Menu</h2>
+          <button id="menu-close" class="menu-close" type="button" aria-label="Close menu">&times;</button>
+        </header>
+        <nav class="game-menu-nav" role="tablist">
+          <button class="game-menu-tab active" data-tab="inventory" type="button" role="tab" aria-selected="true" data-tw-text="Inventory">Inventory</button>
+          <button class="game-menu-tab" data-tab="settings" type="button" role="tab" aria-selected="false" data-tw-text="Settings">Settings</button>
+        </nav>
+        <div class="game-menu-body">
+          <section data-panel="inventory" class="game-menu-panel active" role="tabpanel">
+            <div id="menu-inventory-grid" class="menu-inventory-grid"></div>
+            <p id="menu-inventory-empty" class="menu-empty-msg" data-tw-text="No items collected yet. Look around the ship.">No items collected yet. Look around the ship.</p>
+          </section>
+          <section data-panel="settings" class="game-menu-panel" role="tabpanel">
+            <h3 class="settings-section-title" data-tw-text="Audio">Audio</h3>
+            <div class="settings-row">
+              <label class="settings-label" for="vol-soundtrack" data-tw-text="Soundtrack">Soundtrack</label>
+              <input id="vol-soundtrack" class="settings-slider" type="range" min="0" max="1" step="0.01" value="0.45" aria-label="Soundtrack volume" />
+              <span id="vol-soundtrack-value" class="settings-value">45</span>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label" for="vol-effects" data-tw-text="Effects">Effects</label>
+              <input id="vol-effects" class="settings-slider" type="range" min="0" max="1" step="0.01" value="0.7" aria-label="Effects volume" />
+              <span id="vol-effects-value" class="settings-value">70</span>
+            </div>
+          </section>
+        </div>
+        <footer class="game-menu-footer">
+          <button id="menu-return-start" class="menu-action-btn danger" type="button" data-tw-text="Return to Start Screen">Return to Start Screen</button>
+        </footer>
+      </aside>
+
+      <div id="loading3d" class="loading3d">LOADING THE SHIP&hellip;</div>
+      <div id="debug-badge" class="debug-badge hidden">DEBUG</div>
+    </section>
   </div>
-  <div id="title">STARLOCK · 3D PROTOTYPE · 01: CRYO SLEEP BAY</div>
-  <div id="hover-label"></div>
-  <div id="message"><span id="message-text"></span></div>
-  <div id="help"><b>←</b><b>→</b> turn &nbsp; <b>↑</b><b>↓</b> walk &nbsp; · &nbsp; click objects to interact</div>
-  <div id="closeup">
-    <figure>
-      <img id="closeup-img" alt="">
-      <button id="closeup-close" aria-label="Close">✕</button>
-      <figcaption id="closeup-text"></figcaption>
-    </figure>
-  </div>
-  <div id="term-stage"><div id="term-layer"></div><button id="term-exit" aria-label="Step back from the terminal" title="Back (Esc / ↓)">❯</button></div>
-  <div id="loading">LOADING</div>
-  <!-- The 2D game's own terminal controller, reused as-is. It registers itself
-       with "Engine"; this tiny shim collects it for the 3D page. -->
-  <script>
-    window.__closeupControllers = {};
-    window.Engine = { registerCloseupController: (id, c) => { window.__closeupControllers[id] = c; } };
-  </script>
-  <script src="../js/cryo_terminal.js"></script>
-  <script>
-    // Pull just the terminal's styles (.cryo-terminal / .ct-*) out of the 2D stylesheet.
-    fetch('../css/style.css').then((r) => r.text()).then((css) => {
-      const sheet = new CSSStyleSheet(); sheet.replaceSync(css.replace(/@import[^;]+;/g, ''));
-      const keep = [...sheet.cssRules].filter((r) => r.selectorText && /\.(cryo-terminal|ct-)/.test(r.selectorText)).map((r) => r.cssText);
-      const st = document.createElement('style'); st.textContent = keep.join('\n'); document.head.appendChild(st);
-    }).catch(() => {});
-  </script>
-  <script type="module" src="js/main.js"></script>
+
+  <!-- The 2D game's data and systems, then the 3D engine in place of js/engine.js -->
+  <script src="js/scenes.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/typewriter.js"></script>
+  <script src="js/inventory.js"></script>
+  <script src="3d/js/engine3d.js"></script>
+  <script src="js/cryo_terminal.js"></script>
+  <script src="js/cryo_chest_combo.js"></script>
+  <script src="js/scilab_log_terminal.js"></script>
+  <script src="js/scilab_upgrade_terminal.js"></script>
+  <script src="js/scilab_specimen_terminal.js"></script>
+  <script src="js/scilab_backlight.js"></script>
+  <script src="js/scilab_workbench.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+  <script type="module" src="3d/js/main.js"></script>
 </body>
 </html>

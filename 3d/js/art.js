@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 
 const loader = new THREE.TextureLoader();
+const ART = new URL('../textures/art/', import.meta.url).href;
 const cache = {};
 let ANISO = 8;
 export function setAnisotropy(a) { ANISO = a; }
@@ -24,10 +25,10 @@ export function artMat(name, { roughness = 0.6, metalness = 0.3, normalScale = 0
   emissive = 0, repeat = null, side = THREE.FrontSide, normal = true, color = 0xffffff } = {}) {
   const key = name + JSON.stringify({ roughness, metalness, normalScale, png, emissive, repeat, side, normal, color });
   if (cache[key]) return cache[key];
-  const map = tex(`textures/art/${name}.${png ? 'png' : 'jpg'}`, true);
+  const map = tex(`${ART}${name}.${png ? 'png' : 'jpg'}`, true);
   const opts = { map, roughness, metalness, side, color };
   if (normal && !png) {
-    opts.normalMap = tex(`textures/art/${name}_n.jpg`, false);
+    opts.normalMap = tex(`${ART}${name}_n.jpg`, false);
     opts.normalScale = new THREE.Vector2(normalScale, normalScale);
   }
   if (png) { opts.alphaTest = 0.45; opts.side = THREE.DoubleSide; }
@@ -96,6 +97,12 @@ export function aBox(w, h, d, cx, by, bz, mat, rect, parent, { zv = null, shadow
   return finish(planarUV(g, rect, zv), mat, parent, shadow);
 }
 
+// Flat shape (THREE.Shape, holes allowed) in the parent's x,y plane at z
+export function aShape(shape, z, mat, rect, parent) {
+  const g = new THREE.ShapeGeometry(shape, 1).translate(0, 0, z);
+  return finish(planarUV(g, rect), mat, parent, false);
+}
+
 export function aPlane(w, h, cx, cy, z, mat, rect, parent) {
   const g = new THREE.PlaneGeometry(w, h).translate(cx, cy, z);
   return finish(planarUV(g, rect), mat, parent, false);
@@ -130,9 +137,13 @@ export function aCyl(rTop, rBot, h, y, mat, rect, parent, { open = false, ts = 0
   return finish(planarUV(g, rect, zv), mat, parent, shadow);
 }
 
-// Flat cut-out card (alpha PNG)
-export function aCard(name, w, h, cx, cy, z, parent) {
-  const m = finish(new THREE.PlaneGeometry(w, h).translate(cx, cy, z), artMat(name, { png: true, roughness: 0.7, metalness: 0.2 }), parent, true);
+// Flat cut-out card (alpha PNG). part = [x0, y0, w, h]: draw only that part of the card.
+export function aCard(name, w, h, cx, cy, z, parent, { part = null, mat = null } = {}) {
+  const material = mat || artMat(name, { png: true, roughness: 0.7, metalness: 0.2 });
+  let g;
+  if (part) g = planarUV(new THREE.PlaneGeometry(part[2], part[3]).translate(part[0] + part[2] / 2, part[1] + part[3] / 2, z), [cx - w / 2, cy - h / 2, w, h]);
+  else g = new THREE.PlaneGeometry(w, h).translate(cx, cy, z);
+  const m = finish(g, material, parent, true);
   m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.material.map, alphaTest: 0.45 });
   return m;
 }
@@ -146,7 +157,7 @@ export function aInflated(name, w, h, thickness, { back = 0.85, res = 72, onRead
   const g = new THREE.Group();
   const front = artMat(name, { png: true, roughness: 0.62, metalness: 0.3 });
   const rear = front.clone(); rear.color = new THREE.Color(0x6a6a6a);
-  new THREE.ImageLoader().load(`textures/art/${name}_depth.png`, (img) => {
+  new THREE.ImageLoader().load(`${ART}${name}_depth.png`, (img) => {
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
     const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
     const px = ctx.getImageData(0, 0, img.width, img.height).data;
