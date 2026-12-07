@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {
   ROOM, BAYS, PILASTERS, box, mesh, pipe, tube, wallShell, panelBay, bulkheadDoor, keycardReader,
   chest, terminal, evaSuit, evaHelmet, crumpledSheet, cryoPod,
+  artMaterial, artDoor, artPanelBay, artReader,
 } from './parts.js';
 import { labelTexture, digitsTexture } from './materials.js';
 
@@ -130,16 +131,19 @@ export function buildCryoRoom(scene, M, game) {
   }
 
   // ---------------- WALL 2 — Science Lab door ----------------
+  // Door, wall panels and card reader are textured with surfaces cut from
+  // Images/Cryo Room 2.png (straightened, lighting evened out). The left
+  // panel uses the right panel mirrored, because the painted left panel
+  // already contains the coat rack and jacket that are modelled in 3D here.
   {
     const w = wallGroup(1); scene.add(w);
-    w.add(wallShell(M, lights));
-    w.add(panelBay(M, BAYS[0]));
-    w.add(panelBay(M, BAYS[2], { hatch: 'left' }));
-    box(0.13, 0.17, 0.008, M.trim, BAYS[2] - 0.38, 1.6, 0.014, w);
-    const door = bulkheadDoor(M, 'Door — 02: Science Lab', labelTexture('02: SCIENCE LAB'));
+    w.add(wallShell(M, lights, { gap: [-0.69, 0.69] }));
+    w.add(artPanelBay(artMaterial('cryo2_panel_m'), BAYS[0]));
+    w.add(artPanelBay(artMaterial('cryo2_panel'), BAYS[2]));
+    const door = artDoor(artMaterial('cryo2_door'));
     w.add(door);
     hs(door, { id: 'lab_door', label: 'Door — 02: Science Lab', onClick: message('The door is sealed. A card reader is mounted on the panel to the right.') });
-    const rd = keycardReader(M); rd.position.set(PILASTERS[2], 0.98, 0.1); w.add(rd);
+    const rd = artReader(artMaterial('cryo2_reader', { roughness: 0.4 }), M); rd.position.set(0.8, 0.96, 0.1); w.add(rd);
     hs(rd, { id: 'lab_keycard_reader', label: 'Keycard reader — Science Lab', onClick: message('A keycard reader. Label: 02 — SCIENCE LAB.') });
     // coat rack + foil jacket
     box(0.52, 0.07, 0.025, M.trimDark, -1.6, 1.7, 0.016, w);
@@ -208,7 +212,7 @@ export function buildCryoRoom(scene, M, game) {
   // ---------------- WALL 4 — Shuttle Bay door ----------------
   {
     const w = wallGroup(3); scene.add(w);
-    w.add(wallShell(M, lights));
+    w.add(wallShell(M, lights, { gap: [-0.69, 0.69] }));
     w.add(panelBay(M, BAYS[0], { hatch2: true }));
     w.add(panelBay(M, BAYS[2], { hatch: 'left' }));
     const door = bulkheadDoor(M, 'Door — 04: Shuttle Bay', labelTexture('04: SHUTTLE BAY'));

@@ -24,7 +24,24 @@ step** and it runs on GitHub Pages like the 2D game.
   js/parts.js         reusable modelled parts (wall bays, doors, lockers, pods, chests, suit)
   js/materials.js     PBR materials + textures drawn in code
   textures/           CC0 photo textures (see textures/CREDITS.md)
+  textures/art/       surfaces cut from the original 2D wall plates (+ _n normal maps)
+  tools/extract_art.py  crops, evens out lighting and builds normal maps for textures/art
 ```
+
+## Original art as textures
+
+Wall 2 (Science Lab door) uses the game's own painting, `Images/Cryo Room 2.png`,
+on its door, wall panels and keycard reader. `tools/extract_art.py` crops each flat
+surface, evens out the light pools painted into the art (so the 3D lights don't
+double them), and generates a normal map so painted grooves and bolts catch the
+light. The modelled pieces are sized from the painting, and every part of an object
+shares one planar UV mapping so the image lines up across frame, recess and slab.
+The left wall panel is the right one mirrored, because the painted left panel already
+contains the coat rack and jacket that are modelled in 3D.
+
+To add another surface: measure its pixel box in the plate, add it to `REGIONS` in
+the script, run `python3 tools/extract_art.py "../Images/<plate>.png" textures/art`
+(needs `pip install opencv-python numpy`), then use `artMaterial('<name>')` on a part.
 
 Units are metres: the room is 4.877 × 4.877 m (16 × 16 ft) with a 2.438 m (8 ft)
 ceiling; eye height is 1.62 m. Wall numbering matches `js/scenes.js`

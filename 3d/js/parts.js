@@ -92,21 +92,25 @@ export const PILASTERS = [-2.39, -0.8, 0.8, 2.39];
 
 // ---------- wall shell: back plate, pilasters, plinth, pipes, lights ----------
 // Local frame: wall runs along x (-W/2..W/2), face at z = 0, room is +z.
-export function wallShell(M, lights, { bays = BAYS } = {}) {
+// gap: [x0, x1] opening (e.g. a door) where the plinth and floor pipe stop.
+export function wallShell(M, lights, { bays = BAYS, gap = null } = {}) {
   const { W, H } = ROOM;
   const g = new THREE.Group();
+  const runs = gap ? [[-W / 2, gap[0]], [gap[1], W / 2]] : [[-W / 2, W / 2]];
   // back plate
   box(W, H, 0.04, M.wallDark, 0, 0, -0.04, g);
   // plinth
-  box(W, 0.14, 0.11, M.wallDark, 0, 0, 0, g);
-  box(W, 0.02, 0.12, M.trimDark, 0, 0.14, 0, g);
+  for (const [a, b] of runs) {
+    box(b - a, 0.14, 0.11, M.wallDark, (a + b) / 2, 0, 0, g);
+    box(b - a, 0.02, 0.12, M.trimDark, (a + b) / 2, 0.14, 0, g);
+    pipe([a, 0.27, 0.075], [b, 0.27, 0.075], 0.02, M.trimDark, g);
+  }
   // header band + ceiling cove
   box(W, 0.16, 0.07, M.wallDark, 0, 2.06, 0, g);
   box(W, 0.012, 0.075, M.trim, 0, 2.06, 0, g);
   box(W, H - 2.22, 0.26, M.ceiling, 0, 2.22, 0, g);
   box(W, 0.02, 0.27, M.trimDark, 0, 2.22, 0, g);
   // pipes
-  pipe([-W / 2, 0.27, 0.075], [W / 2, 0.27, 0.075], 0.02, M.trimDark, g);
   pipe([-W / 2, 2.18, 0.10], [W / 2, 2.18, 0.10], 0.018, M.trimDark, g);
   pipe([-W / 2, 2.13, 0.09], [W / 2, 2.13, 0.09], 0.011, M.trim, g);
   // pilasters
@@ -122,6 +126,7 @@ export function wallShell(M, lights, { bays = BAYS } = {}) {
   }
   // plinth grilles
   for (const bx of bays) {
+    if (gap && bx > gap[0] && bx < gap[1]) continue;
     plane(0.16, 0.07, M.grille, bx, 0.075, 0.111, g);
     plane(0.12, 0.07, M.grille, bx - 0.5, 0.075, 0.111, g);
     plane(0.12, 0.07, M.grille, bx + 0.5, 0.075, 0.111, g);
@@ -369,5 +374,81 @@ export function cryoPod(M, { open = true, occupant = false } = {}) {
     s.scale.setScalar(0.93);
     g.add(s);
   }
+  return g;
+}
+
+// ======================================================================
+// Art-textured parts: surfaces cut from the original 2D wall plates
+// (see tools/extract_art.py). Every piece of one object shares a single
+// planar mapping, so the painting lines up across frame, recess and slab.
+// ======================================================================
+const artLoader = new THREE.TextureLoader();
+const artCache = {};
+export function artMaterial(name, { roughness = 0.6, metalness = 0.3, normalScale = 0.55 } = {}) {
+  if (artCache[name]) return artCache[name];
+  const map = artLoader.load(`textures/art/${name}.jpg`);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const normalMap = artLoader.load(`textures/art/${name}_n.jpg`);
+  return (artCache[name] = new THREE.MeshStandardMaterial({
+    map, normalMap, normalScale: new THREE.Vector2(normalScale, normalScale), roughness, metalness,
+  }));
+}
+
+// u,v from object-space x,y over the rectangle (x0, y0, w, h)
+export function planarUV(geom, x0, y0, w, h) {
+  const p = geom.attributes.position;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - x0) / w; uv[i * 2 + 1] = (p.getY(i) - y0) / h; }
+  geom.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geom;
+}
+
+function artExtrude(shape, depth, bevel, mat, rect, z, parent) {
+  const g = new THREE.ExtrudeGeometry(shape, {
+    depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 1,
+  });
+  planarUV(g, ...rect);
+  const m = new THREE.Mesh(g, mat);
+  m.position.z = z; m.castShadow = true; m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+// Bulkhead door sized to the painting: outer frame, recessed channel, door slab.
+// dims (metres, door centred on x = 0, floor at y = 0) are measured from the plate.
+export function artDoor(mat, { w = 1.336, h = 2.04, c = 0.22, holeW = 1.116, holeTop = 1.93, holeBottom = 0.07, holeC = 0.13,
+  slabW = 0.909, slabTop = 1.818, slabBottom = 0.07, slabC = 0.09 } = {}) {
+  const g = new THREE.Group();
+  const rect = [-w / 2, 0, w, h];
+  const outer = chamferRect(w, h, c, 0, h / 2);
+  artExtrude(outer, 0.012, 0, mat, rect, 0, g);                         // recessed channel (backing)
+  const frame = chamferRect(w, h, c, 0, h / 2);
+  frame.holes.push(new THREE.Path(chamferRect(holeW, holeTop - holeBottom, holeC, 0, (holeTop + holeBottom) / 2).getPoints().reverse()));
+  artExtrude(frame, 0.055, 0.012, mat, rect, 0.0, g);                  // raised frame moulding
+  artExtrude(chamferRect(slabW, slabTop - slabBottom, slabC, 0, (slabTop + slabBottom) / 2), 0.03, 0.006, mat, rect, 0.012, g);
+  return g;
+}
+
+// Wall bay (raised frame + inner rim + plate) with the painted panel mapped over it
+export function artPanelBay(mat, cx, { w = 1.28, h = 1.68, bottom = 0.3, c = 0.2, border = 0.08 } = {}) {
+  const g = new THREE.Group();
+  const cy = bottom + h / 2;
+  const rect = [cx - w / 2, bottom, w, h];
+  artExtrude(chamferRect(w - 0.1, h - 0.1, c - 0.04, cx, cy), 0.008, 0.003, mat, rect, 0, g);   // plate
+  const outer = chamferRect(w, h, c, cx, cy);
+  outer.holes.push(new THREE.Path(chamferRect(w - border * 2, h - border * 2, c - border * 0.45, cx, cy).getPoints().reverse()));
+  artExtrude(outer, 0.03, 0.01, mat, rect, 0, g);                       // raised frame
+  return g;
+}
+
+// Keycard reader plate textured from the painting, plus a live status LED
+export function artReader(mat, M, { w = 0.095, h = 0.3 } = {}) {
+  const g = new THREE.Group();
+  box(w + 0.01, h + 0.01, 0.025, M.trimDark, 0, -h / 2 - 0.005, 0, g);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  face.position.set(0, 0, 0.0255); g.add(face);
+  // LED sits over the painted light window (measured from the plate)
+  const led = box(0.032, 0.08, 0.004, M.ledRed, -0.001, 0.033 - 0.04, 0.026, g, { shadow: false });
+  g.userData.led = led;
   return g;
 }
