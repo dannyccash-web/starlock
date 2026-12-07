@@ -14,6 +14,13 @@ step** and it runs on GitHub Pages like the 2D game.
 **Controls:** ← → turn · ↑ ↓ walk · move the mouse to see labels · click to interact
 · Esc closes a close-up · ♪ (top right) sets music / effects volume.
 
+Clicking the **cryo control terminal** zooms the camera in until the screen fills the
+view and mounts the 2D game's own interactive terminal (`../js/cryo_terminal.js`,
+pod list → pod detail → OPEN POD) right on the 3D screen. Esc, ↓ or the ❯ button
+steps back. The page loads that script unchanged (a two-line shim collects its
+controller) and pulls the terminal's styles out of `../css/style.css`, so edits to the
+2D terminal show up here automatically. Eye height is 1.45 m.
+
 ## What's here
 
 ```
@@ -36,7 +43,8 @@ ceiling; eye height is 1.62 m. Wall numbering matches `js/scenes.js`
 
 Everything in the room is textured with the 2D game's own images:
 
-- **Walls** — each `Images/Cryo Room N.png` is painted straight-on with the same
+- **Walls** — each `Images/Cryo_Room_N.jpg` (the 3840 × 2160 moody versions; the
+  script falls back to the original `Cryo Room N.png`) is painted straight-on with the same
   layout, so the whole painting (ceiling line to floor line) is mapped onto its 3D
   wall with one scale, and every wall-mounted part — pilasters, panels, doors, pipes,
   plinth, crown, light fixtures, card reader — is placed where it appears in the
@@ -45,7 +53,11 @@ Everything in the room is textured with the 2D game's own images:
 - **Objects** — lockers, pods, chests, terminal and wiring box each get their own
   crop, mapped on from the front. The terminal uses the high-resolution close-up.
   The spacesuit, helmet and foil jacket are cut out of the art and stand in the
-  scene as cards. Pod 4's occupant is painted on its frosted glass.
+  scene. The suits are given real volume: a rounded depth profile is computed from
+  each silhouette (`*_depth.png`) and built into a closed relief mesh. Pod 4 has a
+  clear glass door with the suit (helmet on) standing inside. Art that only exists in
+  the older, brighter style (pods, chests, terminal close-up) is colour-graded to match
+  the new plates using the pixel-aligned old/new walls.
 - **Floor and ceiling** — straightened out of the perspective at the bottom/top of
   the paintings, using the painter's camera position worked out from the floor tile
   seams (3.5 m from the wall, 1.045 m high, horizon at y = 576).

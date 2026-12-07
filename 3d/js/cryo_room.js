@@ -7,7 +7,7 @@
 // Px → metre helpers X()/Y() convert painting coordinates to wall space.
 // Hotspot text comes from js/scenes.js.
 import * as THREE from 'three';
-import { artMat, aBox, aPlane, aPipe, aExtrude, aCyl, aCard, chamferRect, boxUV, planarUV } from './art.js';
+import { artMat, aBox, aPlane, aPipe, aExtrude, aCyl, aCard, aInflated, chamferRect, boxUV, planarUV } from './art.js';
 
 export const ROOM = { W: 4.877, H: 2.438 }; // 16 ft x 16 ft x 8 ft
 const { W, H } = ROOM;
@@ -135,7 +135,7 @@ function chest(cropName, { w = 0.84, h = 0.46, d = 0.45 } = {}) {
 }
 
 // Cryo pod, front-mapped from its painting crop (400 x 787 px = 0.952 x 2.0 m)
-function pod(cropName, M, { glass = false } = {}) {
+function pod(cropName, M, { glass = false, occupant = false } = {}) {
   const g = new THREE.Group();
   const P = artMat(cropName, { roughness: 0.45, metalness: 0.5 });
   const Pin = artMat(cropName, { roughness: 0.55, metalness: 0.3, side: THREE.BackSide });
@@ -143,7 +143,8 @@ function pod(cropName, M, { glass = false } = {}) {
   const open = THREE.MathUtils.degToRad(52);
   aCyl(0.46, 0.46, 0.30, 0, P, R, g);                                        // base
   aCyl(0.43, 0.44, 0.06, 0.30, P, R, g);                                     // step
-  aCyl(0.39, 0.39, 0.01, 0.355, P, R, g, { zv: [0.39, 0.18, -0.39, 0.241] }); // floor
+  const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.01, 40), M.trimDark);   // floor plate
+  fl.position.y = 0.36; fl.receiveShadow = true; g.add(fl);
   aCyl(0.42, 0.42, 1.46, 0.36, P, R, g, { open: true, ts: open, tl: Math.PI * 2 - open * 2 }); // shell
   aCyl(0.40, 0.40, 1.46, 0.36, Pin, R, g, { open: true, ts: open, tl: Math.PI * 2 - open * 2 }); // padded inside
   for (const s of [-1, 1]) aBox(0.05, 1.46, 0.05, s * 0.335, 0.36, 0.23, P, R, g);            // door posts
@@ -151,10 +152,33 @@ function pod(cropName, M, { glass = false } = {}) {
   const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.01, 0.05), M.lampSoft);
   lamp.position.set(0, 1.81, -0.2); g.add(lamp);
   if (glass) {
-    const gm = artMat(cropName, { roughness: 0.18, metalness: 0.15, normal: false });
-    aCyl(0.415, 0.415, 1.46, 0.36, gm, R, g, { open: true, ts: -open - 0.05, tl: open * 2 + 0.1, shadow: false });
+    // clear cylindrical glass door: you see straight through to the occupant
+    const gm = new THREE.MeshPhysicalMaterial({
+      color: 0xd8ecff, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.16,
+      clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false,
+    });
+    const gl = aCyl(0.415, 0.415, 1.46, 0.36, gm, R, g, { open: true, ts: -open - 0.05, tl: open * 2 + 0.1, shadow: false });
+    gl.castShadow = false; gl.userData.isGlass = true; gl.renderOrder = 2;
+    box3(0.01, 1.46, 0.01, 0, 0.36, 0.41, M.trimDark, g);                  // door seam
+    for (const yy of [0.37, 1.8]) {                                          // glass retaining rings
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.416, 0.008, 6, 48, open * 2 + 0.1), M.trimDark);
+      r.rotation.set(Math.PI / 2, 0, Math.PI / 2 - open - 0.05); r.position.y = yy; g.add(r);
+    }
+  }
+  if (occupant) {
+    // the EVA suit (helmet on), cut from the locker art and given real volume
+    const sh = 1.40, sw = sh * SUIT_ASPECT;
+    const s = aInflated('cryo_pod_suit', sw, sh, 0.12);
+    s.position.set(0, 0.37, -0.04); g.add(s);
+    const cold = new THREE.PointLight(0x9fd0ff, 0.6, 1.6, 2);              // faint light inside the sealed pod
+    cold.position.set(0, 1.7, 0.15); g.add(cold);
   }
   return g;
+}
+
+const SUIT_ASPECT = 0.371;    // cryo_pod_suit.png width / height (printed by tools/extract_art.py)
+function box3(w, h, d, x, y, z, mat, parent) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y + h / 2, z); parent.add(m); return m;
 }
 
 function hose(points, M) {
@@ -232,17 +256,21 @@ export function buildCryoRoom(scene, M, game) {
     plateWall(w, P, M, lights);
     platePanel(0, X(1200) - X(720), Y(205), Y(835), P, w);
     // terminal: the high-resolution close-up art on a bezel box
-    const tw = X(1182) - X(741), th = Y(338) - Y(574), tx = (X(1182) + X(741)) / 2, ty = Y(574);
+    // Same proportions as the close-up art (1833 x 960 px), so the 2D game's
+    // interactive screen lines up exactly when the camera zooms in.
+    const th = Y(338) - Y(574), tw = th * 1833 / 960, tx = (X(1182) + X(741)) / 2, ty = Y(574);
     const T = artMat('cryo_terminal', { roughness: 0.35, metalness: 0.4, emissive: 0.3 });
     const term = aBox(tw, th, 0.06, tx, ty, 0.03, T, [tx - tw / 2, ty, tw, th], w);
-    hs(term, { id: 'terminal', label: 'Cryo control terminal', onClick: closeup('cryo_terminal', 'The cryo control terminal. (The interactive terminal from the 2D game would open here.)') });
+    term.userData.face = { wall: w, cx: tx, cy: ty + th / 2, z: 0.09, w: tw, h: th, art: [52, 55, 1833, 960] };
+    hs(term, { id: 'terminal', label: 'Cryo control terminal', onClick: () => game.useTerminal(term, 'cryo_terminal') });
     const xs = [-2.09, -1.385, 1.385, 2.09], crops = ['cryo_locker1', 'cryo_locker2', 'cryo_locker4', 'cryo_locker4'];
     xs.forEach((x, i) => {
       const L = locker(crops[i], M); L.position.set(x, 0, 0.0); w.add(L);
       blockRect(w, x - 0.35, x + 0.35, 0, 0.46);
       if (i === 2) {
         // spacesuit (+ boots) and helmet cut out of the painting, standing inside the locker
-        aCard('cryo_suit', 0.55, 1.195, -0.03, 1.10, 0.2, L);
+        const suit = aInflated('cryo_suit', 0.55, 1.195, 0.09);
+        suit.position.set(-0.03, 1.10 - 1.195 / 2, 0.19); L.add(suit);
         aCard('cryo_helmet', 0.231, 0.204, -0.172, 1.897, 0.22, L);
         hs(L, { id: 'eva_suit', label: 'EVA suit', onClick: message('Your EVA suit. The others that should be hanging here are gone — either in use, or missing.') });
       }
@@ -287,7 +315,7 @@ export function buildCryoRoom(scene, M, game) {
       ['pod4', 'Pod 04', "Someone is inside, sealed in an EVA suit. Looks dead — but you're not sure."],
     ];
     px.forEach((x, i) => {
-      const p = pod(`cryo_pod${i + 1}`, M, { glass: i === 3 });
+      const p = pod(i === 3 ? 'cryo_pod3' : `cryo_pod${i + 1}`, M, { glass: i === 3, occupant: i === 3 });
       p.position.set(x, 0, 0.5); w.add(p);
       hs(p, { id: msgs[i][0], label: msgs[i][1], onClick: message(msgs[i][2]) });
       blockCircle(w, x, 0.5, 0.47);

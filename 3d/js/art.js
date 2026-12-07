@@ -136,3 +136,51 @@ export function aCard(name, w, h, cx, cy, z, parent) {
   m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.material.map, alphaTest: 0.45 });
   return m;
 }
+
+// "Inflated" figure: a cut-out (textures/art/<name>.png) given real volume.
+// <name>_depth.png holds a rounded depth profile computed from the silhouette;
+// it becomes a closed front/back relief mesh, so the figure reads as solid
+// from any angle (e.g. through the clear door of pod 4). Built once the
+// depth image has loaded; returns a group immediately.
+export function aInflated(name, w, h, thickness, { back = 0.85, res = 72, onReady = null } = {}) {
+  const g = new THREE.Group();
+  const front = artMat(name, { png: true, roughness: 0.62, metalness: 0.3 });
+  const rear = front.clone(); rear.color = new THREE.Color(0x6a6a6a);
+  new THREE.ImageLoader().load(`textures/art/${name}_depth.png`, (img) => {
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+    const px = ctx.getImageData(0, 0, img.width, img.height).data;
+    const nx = res, ny = Math.round(res * h / w);
+    const depth = (u, v) => {           // u,v in 0..1, v up
+      const x = Math.min(img.width - 1, Math.round(u * (img.width - 1)));
+      const y = Math.min(img.height - 1, Math.round((1 - v) * (img.height - 1)));
+      return px[(y * img.width + x) * 4] / 255;
+    };
+    const build = (sign, scale) => {
+      const pos = [], uv = [], idx = [], D = [];
+      for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+        const u = i / nx, v = j / ny, d = depth(u, v);
+        D.push(d);
+        pos.push((u - 0.5) * w, v * h, sign * d * thickness * scale);
+        uv.push(u, v);
+      }
+      const at = (i, j) => j * (nx + 1) + i;
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const a = at(i, j), b = at(i + 1, j), c2 = at(i + 1, j + 1), d2 = at(i, j + 1);
+        if (Math.max(D[a], D[b], D[c2], D[d2]) <= 0) continue;   // empty cell
+        if (sign > 0) idx.push(a, b, c2, a, c2, d2); else idx.push(a, c2, b, a, d2, c2);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, sign > 0 ? front : rear);
+      m.castShadow = m.receiveShadow = true;
+      m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: front.map, alphaTest: 0.45 });
+      g.add(m);
+    };
+    build(1, 1); build(-1, back);
+    if (onReady) onReady(g);
+  });
+  return g;
+}

@@ -9,6 +9,7 @@
       --hud-blue: #6cd0ff; --hud-blue-dim: #2a6e8c;
       --hud-bg: rgba(8, 16, 24, 0.78); --hud-bg-strong: rgba(4, 10, 18, 0.92);
       --font: "Eurostile", "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+      --warn-red: #ff5050; --frame-stroke: rgba(120, 200, 240, 0.55); --font-mono: "Courier New", monospace;
     }
     html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--font); color: #d8eef8; }
     #view { display: block; width: 100vw; height: 100vh; }
@@ -34,6 +35,14 @@
     #sound-panel.show { display: block; }
     #sound-panel label { display: grid; grid-template-columns: 70px 140px; align-items: center; gap: 8px; margin: 4px 0; color: #bfe3f2; }
     #sound-panel input { accent-color: var(--hud-blue); }
+    /* interactive terminal overlay: a 1920x1080 layer (2D-game coordinates) moved onto the 3D screen */
+    #term-stage { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 4; overflow: hidden; }
+    #term-stage.show { display: block; }
+    #term-layer { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; pointer-events: none; }
+    #term-layer > * { pointer-events: auto; }
+    #term-exit { position: fixed; left: 50%; bottom: 18px; width: 54px; height: 40px; transform: translateX(-50%) rotate(90deg);
+      background: var(--hud-bg); border: 1px solid var(--hud-blue-dim); color: var(--hud-blue); font-size: 22px; cursor: pointer; pointer-events: auto; }
+    #term-exit:hover { color: #fff; }
     #title { position: fixed; left: 16px; top: 12px; font-size: 12px; letter-spacing: .25em; color: rgba(160,210,235,.6); }
     #closeup { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: none; place-items: center; z-index: 5; }
     #closeup.show { display: grid; }
@@ -69,7 +78,23 @@
       <figcaption id="closeup-text"></figcaption>
     </figure>
   </div>
+  <div id="term-stage"><div id="term-layer"></div><button id="term-exit" aria-label="Step back from the terminal" title="Back (Esc / ↓)">❯</button></div>
   <div id="loading">LOADING</div>
+  <!-- The 2D game's own terminal controller, reused as-is. It registers itself
+       with "Engine"; this tiny shim collects it for the 3D page. -->
+  <script>
+    window.__closeupControllers = {};
+    window.Engine = { registerCloseupController: (id, c) => { window.__closeupControllers[id] = c; } };
+  </script>
+  <script src="../js/cryo_terminal.js"></script>
+  <script>
+    // Pull just the terminal's styles (.cryo-terminal / .ct-*) out of the 2D stylesheet.
+    fetch('../css/style.css').then((r) => r.text()).then((css) => {
+      const sheet = new CSSStyleSheet(); sheet.replaceSync(css.replace(/@import[^;]+;/g, ''));
+      const keep = [...sheet.cssRules].filter((r) => r.selectorText && /\.(cryo-terminal|ct-)/.test(r.selectorText)).map((r) => r.cssText);
+      const st = document.createElement('style'); st.textContent = keep.join('\n'); document.head.appendChild(st);
+    }).catch(() => {});
+  </script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -52,6 +52,7 @@ const game = {
     msgTimer = setTimeout(() => ui.msg.classList.remove('show'), 4500 + text.length * 30);
   },
   sfx(name) { Sound.play(name); },
+  useTerminal(mesh, id) { zoomToTerminal(mesh, id); },
   closeup(src, text) {
     ui.closeupImg.src = src;
     ui.closeupText.textContent = text || '';
@@ -80,7 +81,7 @@ THREE.DefaultLoadingManager.onLoad = () => { renderer.shadowMap.needsUpdate = tr
 renderer.shadowMap.needsUpdate = true;
 
 // ---------- player ----------
-const EYE = 1.62, RADIUS = 0.26, TURN = THREE.MathUtils.degToRad(95), WALK = 1.25;
+const EYE = 1.45, RADIUS = 0.26, TURN = THREE.MathUtils.degToRad(95), WALK = 1.25;
 const PITCH = THREE.MathUtils.degToRad(-5);
 const player = { x: 0, z: 0.6, yaw: 0, vTurn: 0, vWalk: 0 };   // wake up facing the terminal
 const params = new URLSearchParams(location.search);
@@ -94,6 +95,7 @@ const keys = new Set();
 addEventListener('keydown', (e) => {
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) { keys.add(e.key); e.preventDefault(); }
   if (e.key === 'Escape') ui.closeup.classList.remove('show');
+  if ((e.key === 'Escape' || e.key === 'ArrowDown') && view.mode === 'zoomed') leaveTerminal();
 });
 addEventListener('keyup', (e) => keys.delete(e.key));
 addEventListener('blur', () => keys.clear());
@@ -119,6 +121,7 @@ function collide(nx, nz) {
 }
 
 function updatePlayer(dt) {
+  if (view.mode !== 'walk') return updateZoom(dt);
   const blocked = ui.closeup.classList.contains('show');
   const turnIn = blocked ? 0 : (keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0);
   const walkIn = blocked ? 0 : (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
@@ -160,7 +163,7 @@ function pick() {
 }
 
 function updateHover() {
-  const h = mouse.inside ? pick() : null;
+  const h = mouse.inside && view.mode === 'walk' ? pick() : null;
   hovered = h;
   canvas.style.cursor = h ? 'pointer' : 'default';
   if (h) {
@@ -169,6 +172,89 @@ function updateHover() {
     ui.label.classList.add('show');
   } else ui.label.classList.remove('show');
 }
+
+// ---------- interactive terminal: zoom the camera in, mount the 2D game's UI ----------
+// The 3D terminal face has the same proportions as the 2D close-up art, so the
+// 2D game's terminal controller (../js/cryo_terminal.js, loaded in index.html)
+// is mounted on a 1920x1080 layer that is scaled/translated every frame to sit
+// exactly over the projected screen.
+const view = { mode: 'walk', t: 0, from: null, to: null, mesh: null, ctrl: null };
+const termStage = document.getElementById('term-stage'), termLayer = document.getElementById('term-layer');
+const flags = new Set();
+const ctx = {
+  hasFlag: (f) => flags.has(f),
+  setFlag: (f) => flags.add(f),
+  clearFlag: (f) => flags.delete(f),
+  showMessage: (t) => game.message(t),
+  renderActive: () => { if (view.ctrl && view.mode === 'zoomed') view.ctrl.mount(termLayer, ctx); },
+  closeCloseup: () => leaveTerminal(),
+  showPickupNotification: () => {},
+};
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+function faceCorners(mesh) {
+  const f = mesh.userData.face; f.wall.updateMatrixWorld(true);
+  return [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) =>
+    new THREE.Vector3(f.cx + sx * f.w / 2, f.cy + sy * f.h / 2, f.z).applyMatrix4(f.wall.matrixWorld));
+}
+
+function zoomToTerminal(mesh, id) {
+  if (view.mode !== 'walk') return;
+  const f = mesh.userData.face;
+  const c = faceCorners(mesh);
+  const centre = c[0].clone().add(c[2]).multiplyScalar(0.5);
+  const normal = new THREE.Vector3(0, 0, 1).transformDirection(f.wall.matrixWorld);
+  // distance at which the screen fills ~90% of the view (whichever side is tighter)
+  const fpx = (innerHeight / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const d = Math.max(f.w * fpx / (0.9 * innerWidth), f.h * fpx / (0.86 * innerHeight));
+  const to = centre.clone().addScaledVector(normal, d);
+  view.from = { pos: camera.position.clone(), yaw: player.yaw, pitch: PITCH };
+  view.to = { pos: to, yaw: Math.atan2(normal.x, normal.z), pitch: 0 };
+  let dy = view.to.yaw - view.from.yaw;                      // shortest turn
+  dy = Math.atan2(Math.sin(dy), Math.cos(dy)); view.to.yaw = view.from.yaw + dy;
+  view.mesh = mesh; view.ctrl = (window.__closeupControllers || {})[id] || null;
+  view.mode = 'zoomIn'; view.t = 0;
+  hovered = null; ui.label.classList.remove('show'); canvas.style.cursor = 'default';
+  ui.msg.classList.remove('show');
+}
+
+function leaveTerminal() {
+  if (view.mode !== 'zoomed') return;
+  if (view.ctrl && view.ctrl.unmount) view.ctrl.unmount();
+  termLayer.innerHTML = ''; termStage.classList.remove('show');
+  [view.from, view.to] = [view.to, view.from];
+  view.mode = 'zoomOut'; view.t = 0;
+}
+
+function updateZoom(dt) {
+  if (view.mode === 'zoomIn' || view.mode === 'zoomOut') {
+    view.t = Math.min(1, view.t + dt / 0.9);
+    const e = ease(view.t);
+    camera.position.lerpVectors(view.from.pos, view.to.pos, e);
+    camera.rotation.set(THREE.MathUtils.lerp(view.from.pitch, view.to.pitch, e), THREE.MathUtils.lerp(view.from.yaw, view.to.yaw, e), 0);
+    if (view.t >= 1) {
+      if (view.mode === 'zoomIn') {
+        view.mode = 'zoomed';
+        if (view.ctrl) { termLayer.innerHTML = ''; view.ctrl.mount(termLayer, ctx); }
+        termStage.classList.add('show');
+        placeTerminalUI();
+      } else {
+        view.mode = 'walk'; player.vTurn = player.vWalk = 0; keys.clear();
+      }
+    }
+  }
+  if (view.mode === 'zoomed') placeTerminalUI();
+  return true;
+}
+
+function placeTerminalUI() {
+  const pts = faceCorners(view.mesh).map((p) => p.project(camera));
+  const xs = pts.map((p) => (p.x + 1) / 2 * innerWidth), ys = pts.map((p) => (1 - p.y) / 2 * innerHeight);
+  const [ax, ay, aw] = view.mesh.userData.face.art;              // the face shows close-up px (ax..ax+aw, ay..)
+  const k = (Math.max(...xs) - Math.min(...xs)) / aw;
+  termLayer.style.transform = `translate(${Math.min(...xs) - ax * k}px, ${Math.min(...ys) - ay * k}px) scale(${k})`;
+}
+document.getElementById('term-exit').addEventListener('click', () => leaveTerminal());
 
 // ---------- resize: keep a 16:9 stage like the 2D game ----------
 function resize() {
@@ -181,7 +267,7 @@ function resize() {
   camera.fov = THREE.MathUtils.clamp(camera.fov, 45, 80);
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', () => { resize(); if (view.mode === 'zoomed') placeTerminalUI(); }); resize();
 
 // ---------- loop ----------
 let last = performance.now();
@@ -210,4 +296,4 @@ requestAnimationFrame(frame);
 }
 
 // exposed for testing in the console
-window.__starlock = { scene, camera, player, renderer, room, keys, updatePlayer };
+window.__starlock = { scene, camera, player, renderer, room, keys, updatePlayer, view, flags };
