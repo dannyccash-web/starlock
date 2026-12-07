@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Starlock — 3D Prototype (Cryo Sleep Bay)</title>
+  <style>
+    :root {
+      --hud-blue: #6cd0ff; --hud-blue-dim: #2a6e8c;
+      --hud-bg: rgba(8, 16, 24, 0.78); --hud-bg-strong: rgba(4, 10, 18, 0.92);
+      --font: "Eurostile", "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+    }
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--font); color: #d8eef8; }
+    #view { display: block; width: 100vw; height: 100vh; }
+    .vignette { position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 50%, rgba(0,0,0,0.55) 100%); }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #000; letter-spacing: .3em;
+      color: var(--hud-blue); font-size: 14px; transition: opacity .8s; }
+    body.ready #loading { opacity: 0; pointer-events: none; }
+    #hover-label { position: fixed; left: 0; top: 0; pointer-events: none; padding: 5px 10px; font-size: 14px;
+      background: var(--hud-bg); border: 1px solid var(--hud-blue-dim); color: var(--hud-blue);
+      letter-spacing: .04em; opacity: 0; transition: opacity .12s; white-space: nowrap; }
+    #hover-label.show { opacity: 1; }
+    #message { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); width: min(820px, 86vw);
+      background: var(--hud-bg-strong); border: 1px solid var(--hud-blue-dim); box-shadow: 0 0 24px rgba(108,208,255,.12);
+      padding: 16px 22px; font-size: 17px; line-height: 1.45; opacity: 0; transition: opacity .25s; pointer-events: none; }
+    #message.show { opacity: 1; }
+    #help { position: fixed; left: 16px; bottom: 14px; font-size: 12px; letter-spacing: .08em; color: rgba(160,210,235,.65); }
+    #help b { color: var(--hud-blue); font-weight: normal; border: 1px solid var(--hud-blue-dim); padding: 0 5px; margin: 0 2px; }
+    #title { position: fixed; left: 16px; top: 12px; font-size: 12px; letter-spacing: .25em; color: rgba(160,210,235,.6); }
+    #closeup { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: none; place-items: center; z-index: 5; }
+    #closeup.show { display: grid; }
+    #closeup figure { margin: 0; position: relative; max-width: 88vw; }
+    #closeup img { max-width: 88vw; max-height: 76vh; display: block; border: 1px solid var(--hud-blue-dim); }
+    #closeup figcaption { margin-top: 12px; font-size: 15px; color: #cfe8f4; text-align: center; }
+    #closeup-close { position: absolute; top: -14px; right: -14px; width: 32px; height: 32px; border-radius: 50%;
+      background: var(--hud-bg-strong); color: var(--hud-blue); border: 1px solid var(--hud-blue-dim); cursor: pointer; font-size: 16px; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div class="vignette"></div>
+  <div id="title">STARLOCK · 3D PROTOTYPE · 01: CRYO SLEEP BAY</div>
+  <div id="hover-label"></div>
+  <div id="message"><span id="message-text"></span></div>
+  <div id="help"><b>←</b><b>→</b> turn &nbsp; <b>↑</b><b>↓</b> walk &nbsp; · &nbsp; click objects to interact</div>
+  <div id="closeup">
+    <figure>
+      <img id="closeup-img" alt="">
+      <button id="closeup-close" aria-label="Close">✕</button>
+      <figcaption id="closeup-text"></figcaption>
+    </figure>
+  </div>
+  <div id="loading">LOADING</div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
