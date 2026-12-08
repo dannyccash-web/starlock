@@ -1,4 +1,4 @@
-// Starlock 3D — renderer, movement, point-and-click, zoom-ins, doors.
+// Starlock — renderer, movement, point-and-click, zoom-ins, doors.
 // This is the "view" behind the game engine (engine3d.js): game rules,
 // inventory, puzzles, saving and menus are the original 2D game's modules.
 import * as THREE from 'three';
@@ -62,7 +62,7 @@ let loaded = false;
 THREE.DefaultLoadingManager.onLoad = () => { loaded = true; renderer.shadowMap.needsUpdate = true; loadingEl.classList.add('done'); };
 
 // ---------- player ----------
-const EYE = 1.45, TURN = THREE.MathUtils.degToRad(95), WALK = 1.25, PITCH = THREE.MathUtils.degToRad(-5);
+const EYE = 1.45, TURN = THREE.MathUtils.degToRad(100), WALK = 1.7, PITCH = THREE.MathUtils.degToRad(-5);
 const player = { x: 0, z: 0.6, yaw: 0, vTurn: 0, vWalk: 0, room: 'cryo' };
 const keys = new Set();
 const view = { mode: 'walk', tween: null, focus: null, walkPose: null, faceId: null };
@@ -373,7 +373,8 @@ function activate(mesh) {
     return;
   }
   if (view.focus === key && view.mode === 'focused') { Engine.runHotspot(hs); return; }
-  zoomTo(key, focusPose(vol.rect, vol.obj, { pitch: vol.cfg.pitch ?? null, view: vol.cfg.view }), () => Engine.runHotspot(hs));
+  const act = vol.cfg.delay ? () => setTimeout(() => Engine.runHotspot(hs), vol.cfg.delay) : () => Engine.runHotspot(hs);
+  zoomTo(key, focusPose(vol.rect, vol.obj, { pitch: vol.cfg.pitch ?? null, view: vol.cfg.view }), act);
 }
 
 // ---------- keyboard ----------

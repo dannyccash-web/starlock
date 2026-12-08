@@ -1,4 +1,4 @@
-// Starlock 3D — Cryo Sleep Bay (room 03), textured with the original 2D art.
+// Starlock — Cryo Sleep Bay (room 03), textured with the original 2D art.
 //
 // Each wall uses its own painting (Images/Cryo_Room_N.jpg → textures/art/cryo_wall*.jpg,
 // built by tools/extract_art.py) and every wall-mounted part sits where it is
@@ -278,7 +278,8 @@ export function buildCryo(root, M) {
   const extra = [];
   for (const [key, wall] of [['002', 1], ['003', 3], ['004', 3]]) {
     const c = chests[key], id = c.userData.item.id, x = c.position.x;
-    extra.push({ wall, cfg: { box: [x - 0.38, x + 0.38, 0.02, 0.34, 0.16, 0.56], zoom: false },
+    // look straight down into the chest, then take the item
+    extra.push({ wall, cfg: { box: [x - 0.38, x + 0.38, 0.02, 0.34, 0.16, 0.56], pitch: -80, delay: 500, view: { cy: 0.05, z: 0.355, w: 0.7, h: 0.5 } },
       hs: { id: 'take_' + id, label: STARLOCK_DATA.ITEMS[id].name, showIf: { all: ['inchest_' + id] }, action: { type: 'takeFromChest', item: id } } });
   }
   return { walls, lights, obstacles, faces, sync, update, hs: CRYO_HS, extra };

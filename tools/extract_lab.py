@@ -1,8 +1,8 @@
 """
 Build the Science Lab, start-screen and extra cryo-state textures for the 3D game.
 
-    python3 tools/extract_lab.py ../Images textures
-    (needs: pip install opencv-python numpy)
+    python3 tools/extract_lab.py Images textures        (from the repository root)
+    (needs: pip install opencv-python numpy; run after extract_art.py)
 
 Writes room art into <out>/art and start-screen art into <out>/ui.
 
@@ -123,7 +123,7 @@ wb = over(graded('Cryo Room 3 Pods B.png', L3), c3new)
 save('cryo_wirebox_b', crop(wb, 1795, 636, 1905, 780))
 
 # ---------------------------------------------------------------- start screen
-fr = cv2.imread(os.path.join(SRC, 'starlock_start_screen.png'), cv2.IMREAD_UNCHANGED)
+fr = cv2.imread(A.path('starlock_start_screen.png'), cv2.IMREAD_UNCHANGED)
 if fr.shape[2] == 4 and fr[..., 3].min() < 250:
     rgba = fr                                    # already has a transparent window
 else:
@@ -137,10 +137,6 @@ else:
     rgba = np.dstack([bgr, (alpha * 255).astype(np.uint8)])
 rgba = cv2.resize(rgba, (2560, 1440), interpolation=cv2.INTER_AREA)
 cv2.imwrite(os.path.join(UI, 'start_frame.webp'), rgba, [cv2.IMWRITE_WEBP_QUALITY, 90])
-sp = cv2.imread(os.path.join(SRC, 'starlock_start_screen_space.jpg'))
-cv2.imwrite(os.path.join(UI, 'start_space.jpg'), cv2.resize(sp, (2560, 1440), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 88])
-logo = cv2.imread(os.path.join(SRC, 'starlock_logo_2.png'), cv2.IMREAD_UNCHANGED)
-print('logo', logo.shape)
 
 
 # ---------------------------------------------------------------- remastered art (Dec 2026)

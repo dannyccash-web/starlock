@@ -1,12 +1,12 @@
 /* ============================================================
-   STARLOCK 3D - GAME ENGINE
+   STARLOCK - GAME ENGINE (3D)
    ------------------------------------------------------------
-   Drop-in replacement for js/engine.js. Keeps the same public API
+   Replaces the original 2D engine (archive/2d/js/engine.js) with the same public API
    (startRoom, showMessage, showPickupNotification, setFlag, hasFlag,
    registerCloseupController, setSaveHook, _state, _renderWall), the
    same game state and the same action handling, so js/scenes.js, the
    close-up controllers, inventory, save and ui modules are reused
-   unchanged. Drawing is delegated to the 3D view (3d/js/main.js),
+   unchanged. Drawing is delegated to the 3D view (js/3d/main.js),
    which attaches itself with Engine._attachView(view).
    ============================================================ */
 const Engine = (() => {
@@ -34,7 +34,7 @@ const Engine = (() => {
     return addToInventory(id);
   };
   // remastered art for flat close-ups
-  const CLOSEUP_ART = { cryo_chest_combo: "3d/textures/ui/closeup_chest_combo.jpg" };
+  const CLOSEUP_ART = { cryo_chest_combo: "textures/ui/closeup_chest_combo.jpg" };
 
   let view = null;                 // the 3D view, attached once the module has loaded
   const pending = [];              // calls made before the view exists

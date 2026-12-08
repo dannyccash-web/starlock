@@ -1,145 +1,118 @@
 # Starlock
 
-A browser-based point-and-click escape room set on a damaged spaceship. The
-player wakes from cryo sleep and must figure out what happened to the rest of
-the crew.
+A point-and-click escape room in real-time 3D, set on a damaged spaceship. You wake
+from cryo sleep and have to work out what happened to the rest of the crew (the
+story and puzzle design are in `spaceship_escape_room_game_rundown.txt`).
 
-This repo is a static site — pure HTML/CSS/JS, no build step, no bundler.
+Playable rooms: the Cryo Sleep Bay and the Science Lab; the bridge door opens onto a
+corridor for the next room. Built with [three.js](https://threejs.org) loaded from a CDN, so there's **no build
+step** and it runs on GitHub Pages.
 
-## Run locally
+## Play
 
-The game uses only relative paths and no `fetch()`, so you can open it
-directly:
+- Online: `https://dannyccash-web.github.io/starlock/` (the old `/3d/` address forwards here)
+- Locally: from the repo root run `python3 -m http.server 8080`, then open
+  `http://localhost:8080/` (opening the file directly won't work — browsers
+  block ES modules from `file://`).
+
+**Controls:** ← → turn · ↑ ↓ walk · click anything to step in and look closer ·
+right-click, click away, Esc or any arrow key steps back · ☰ opens the menu (Inventory,
+Controls, Settings) · D shows the click areas (debug). Selecting an item in the menu
+shows it large beside the menu with its name and description.
+
+Clicking an object zooms the camera onto it before it reacts: footlockers open in
+front of you and are hollow, so you see what's inside and click it to take it, pod 4 swings its glass door round, the lab cabinet's doors open, and so on.
+Clicking a **screen** (cryo terminal, card-upgrade terminal, specimen monitor, mission
+log monitor, backlit display) fills the view with the 3D screen and lays the game's
+own interactive UI exactly over it. The combination lock and the workbench fade in
+their close-up art over the zoomed view.
+
+The **sliding door** between the rooms opens as you walk up to it once it's unlocked
+and closes behind you; its window is clear glass, so you can see from one room into
+the other. Clicking the open door walks you through. The bridge door opens onto a
+dark corridor ("room coming soon").
+
+## How it's put together
+
+The game rules live in plain scripts shared with the original 2D version:
+`js/scenes.js` (rooms, hotspots, items, close-ups), `js/audio.js`, `js/typewriter.js`,
+`js/inventory.js`, the close-up controllers (`js/cryo_*.js`, `js/scilab_*.js`),
+`js/save.js`, `js/ui.js` (menu) and `js/main.js` (start screen). `js/engine3d.js` runs
+them with the same API the 2D engine had and hands drawing to the 3D view in
+`js/3d/`. Puzzle logic, text and items are edited in one place.
+
+Every hotspot in `js/scenes.js` gets an invisible click volume in 3D, placed from its
+painted rectangle (`CRYO_HS` / `LAB_HS` in `js/3d/cryo.js` / `js/3d/lab.js` say how deep
+each one is, or give an explicit box). Hotspots that share a rectangle share a volume
+and the first one whose `showIf`/`hideIf` passes is used.
+
+The original 2D version is archived in `archive/2d/` (still playable there, same save).
+
+## Files
 
 ```
-double-click index.html
+index.html               start screen + game screen + script order
+css/style.css            HUD, menu, start screen and close-up styles
+css/game3d.css           3D-specific styles (hover label, zoom/close-up modes, item panel)
+js/                      game data, engine (engine3d.js), controllers, inventory, save, menus
+js/starfield.js          the drifting stars behind the start-screen porthole
+js/hud3d.js              the selected-item panel beside the menu
+js/3d/main.js            renderer, movement + collision, picking, zoom-ins, doors, room tracking
+js/3d/world.js           both rooms, the shared door, click volumes, walkable areas
+js/3d/cryo.js            Cryo Sleep Bay: lockers, pods, footlockers, terminal
+js/3d/lab.js             Science Lab: workbench, rack, display, coat stand, terminals, desk, cabinet
+js/3d/kit.js             shared room parts: painted walls, panels, door frames, sliding slab, floor
+js/3d/art.js             helpers that map the art onto 3D parts
+js/3d/materials.js       light strips, LEDs, glass, ceiling-beam steel
+textures/art/            room textures generated from the art (+ _n normal maps)
+textures/ui/             start-screen frame, combination-lock close-up
+tools/                   the scripts that build textures/ (extract_art.py, extract_lab.py, artlib.py)
+Images/                  source art, item icons and close-ups
+audio/                   soundtrack and sound effects
+archive/2d/              the original 2D version
 ```
 
-If your browser blocks local image loads (some Chromium configs do), serve it
-with any tiny static server:
+Units are metres: each room is 6.096 × 6.096 m (20 × 20 ft) with a 2.438 m (8 ft)
+ceiling; eye height is 1.45 m. The paintings show 16 ft of wall; their textures are
+widened to 20 ft with a narrow panel and a new corner column at each end, and the
+furniture stays where it's painted. The lab sits beyond cryo wall 2 with a 0.3 m wall
+between them. Wall numbering matches `js/scenes.js`.
+
+## The original art as textures
+
+- **Walls** — `Images/Cryo_Room_N.jpg` and `Images/Science_Lab_N.jpg` (3840 × 2160) are
+  painted straight-on with the same layout, so each painting is mapped onto its wall
+  with one scale and every wall-mounted part (pilasters, panels, door frames, pipes,
+  light fixtures, card readers) sits where it is painted and shows its own pixels.
+- **Furniture** — lockers, pods, chests, benches, cabinets, desk, rack and stands use
+  crops of the art, mapped on from the front. Lab furniture only exists in the original
+  overlay PNGs, which are colour-graded to match the new plates (a per-channel curve
+  fitted from the pixel-aligned old/new walls). Pieces standing out from the wall are
+  sized with the painter's own perspective (camera 3.5 m from the wall, horizon at
+  y = 576), so a bench 0.57 m out keeps its painted size.
+- **Screens** use the high-resolution close-up art, with the close-up's proportions, so
+  the close-up UI lines up on them.
+- **Figures** (the EVA suits, the lab coat) are cut out and given real volume from a
+  rounded depth profile of their silhouette (`*_depth.png`).
+- **Floor:** `Images/floor.jpg` covers each whole floor. **Ceiling:** straightened out of
+  the perspective strip at the top of the paintings.
+- **Footlockers** use the remastered `Cryo Room N 00X closed/open.jpg` art: lid band and
+  shut front from the closed picture; front, foam lid lining and inside walls from the
+  open one. **Screens** and the combination-lock close-up use the remastered close-ups
+  (`Cryo Room 1 Terminal Closeup.jpg`, `Science Lab 2/3/4 Terminal.jpg`,
+  `Cryo Room 4 Chest Closeup.jpg`).
+
+Rebuild the textures after changing the art (needs `pip install opencv-python numpy`),
+from the repository root:
 
 ```
-# Python 3
-python3 -m http.server 8080
-# then visit http://localhost:8080
+python3 tools/extract_art.py Images textures/art
+python3 tools/extract_lab.py Images textures
 ```
 
-## Deploy to GitHub Pages
+## Performance notes
 
-1. `git init`, commit, push to a new GitHub repo.
-2. **Settings → Pages → Deploy from branch → `main` / root**.
-3. Visit `https://<user>.github.io/<repo>/`.
-
-(All paths in the code are relative, so this just works from the repo root.
-Image filenames are case-sensitive on GitHub Pages — keep `Images/` capitalized
-to match the existing files.)
-
-## Project layout
-
-```
-index.html               -- entry point (start screen + game screen)
-css/style.css            -- all styling, including atmosphere presets
-js/scenes.js             -- ALL game content (rooms, walls, items, close-ups)
-js/inventory.js          -- inventory + equip/use system
-js/engine.js             -- scene rendering, hot spots, action dispatch
-js/ui.js                 -- HUD chrome (menu panel, equipped indicator)
-js/main.js               -- boot, start screen wiring, stage scaler
-Images/                  -- art assets
-  cryo_room_1.png        -- wall 1 of the cryo room (1920x1080 base plate)
-  starlock_start_screen.png        -- porthole frame (alpha-cut center)
-  starlock_start_screen_space.png  -- starfield that scrolls behind the frame
-  starlock_logo.png
-  items/
-    keycard.png          -- placeholder item (transparent PNG)
-  closeups/
-    cryo_panel_g4.png    -- placeholder close-up of the central panel
-spaceship_escape_room_game_rundown.txt   -- the design doc
-```
-
-## HUD overview
-
-- **Inventory bar** (bottom-center): always-on quick-equip strip. Click a slot to equip / unequip.
-- **Hamburger menu** (☰, top-right): opens a slide-in panel from the right with two tabs — *Inventory* (full cards with descriptions) and *Settings* (TBD) — plus a "Return to Start Screen" action.
-- **Equipped indicator** (top-left): shows the icon and name of whatever item is currently equipped. Hidden when nothing is equipped.
-- **Cursor swap**: when an item is equipped, the cursor over the scene becomes that item's icon.
-
-## Architecture in one paragraph
-
-To work around the fact that AI image generators can't reliably re-render a
-scene with consistent object placement, every wall view is **one base-plate
-PNG that is never re-generated**. Every changeable detail (an item on a table,
-a panel that opens) is a separate transparent PNG ("sprite") layered on top at
-fixed `(x, y)` coordinates from `scenes.js`. Hot spots are invisible click
-rectangles, also defined in `scenes.js`, and can be gated by game-state flags
-or by the player's currently-equipped inventory item. Zoom-in close-ups
-(keypads, screens, etc.) are separate full-screen images with their own
-hot spots. Lighting variations (lights off, red alert, restored) are CSS
-filters on the same base plate — no new image needed.
-
-This means total image count = (# wall views) + (# unique items) + (# zoom-ins),
-not the combinatorial explosion of "wall × every state".
-
-## Vertical-slice gameplay
-
-Click **START**, then on the cryo wall:
-
-1. Click the **storage crate** (lower left). It opens. A keycard appears on top.
-2. Click the **keycard**. It goes into your inventory.
-3. Click the **central CRYO POD G4 panel** to zoom in. Click any of the four
-   pods to read its status. Press **Esc** or **← Back** to exit the close-up.
-4. Click the inventory keycard to **equip** it (it gets a blue glow).
-5. Click the **right-hand "LOCKED" door**. Because the keycard is equipped, the
-   game accepts it (but tells you the door has no power yet — the next puzzle).
-6. Use the **left/right arrows** (or arrow keys) to rotate to the placeholder
-   walls.
-7. Press **D** to toggle hot-spot debug outlines.
-
-## Adding new content
-
-### A new wall
-Open `js/scenes.js`, append a new entry to `ROOMS.cryo.walls` (or create a new
-room). Drop the wall PNG in `Images/walls/...` and reference its path. Add an
-empty `sprites: []` and `hotspots: []` to start.
-
-### A new item
-1. Save a transparent PNG to `Images/items/<id>.png`.
-2. Add an entry to `ITEMS` in `scenes.js`.
-3. Place a `pickup` action on a hot spot somewhere.
-
-### A new zoom-in close-up
-1. Save a 1920x1080 PNG to `Images/closeups/<id>.png`.
-2. Add an entry to `CLOSEUPS` with hot spots in 1920x1080 coordinates.
-3. Have a hot spot use `action: { type: "openCloseup", target: "<id>" }`.
-
-### State flags
-Use any string. `setState` and `pickup` actions add flags; `showIf`/`hideIf` on
-sprites and hot spots read them. There's no schema — typos just fail silently,
-so press **D** in-game and check that hot spots appear/disappear correctly as
-you progress.
-
-## Controls
-
-| Action                  | Input                         |
-| ----------------------- | ----------------------------- |
-| Start game              | Click START / Enter / Space   |
-| Turn left / right       | Click arrow / ← →             |
-| Click hot spot          | Click                         |
-| Equip / unequip item    | Click inventory slot / Esc    |
-| Use item on environment | Equip, then click hot spot    |
-| Toggle debug outlines   | **D**                         |
-| Close zoom-in           | Click ← Back / Esc            |
-| Open / close game menu  | Click **☰** (top-right) / Esc |
-| Return to start screen  | Menu → "Return to Start"      |
-
-## What's stubbed
-
-Things flagged with `not yet generated` in the UI, or that you'll want to
-replace once you have art:
-
-- `Images/items/keycard.png` — placeholder PNG, replace with a real photo-real keycard.
-- `Images/closeups/cryo_panel_g4.png` — placeholder; render a real close-up of the central screen.
-- Cryo walls 2–4 — placeholders; generate base plates and add sprites/hot spots.
-- All other rooms (lab, bridge, shuttle bay, engineering) — not yet defined in `scenes.js`.
-
-The design doc (`spaceship_escape_room_game_rundown.txt`) contains the full
-puzzle chain and item flow to expand into.
+Lights over each bay cast real shadows, but only in the room you're in, and only as
+many as the GPU has texture units for (many Macs allow 16 per material). Shadows are
+re-rendered only while something moves. The only third-party texture is the CC0
+brushed steel on the ceiling beams (see `textures/CREDITS.md`).

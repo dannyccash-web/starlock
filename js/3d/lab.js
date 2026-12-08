@@ -1,4 +1,4 @@
-// Starlock 3D — Science Lab (room 02).
+// Starlock — Science Lab (room 02).
 //
 // Walls: Images/Science_Lab_N.jpg (bare, same layout as the cryo bay), so the
 // walls reuse the cryo kit. Furniture comes from the original 2D overlays,

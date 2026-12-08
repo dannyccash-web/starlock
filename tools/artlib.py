@@ -1,5 +1,7 @@
 """Shared helpers for the Starlock texture extractors (extract_art.py, extract_lab.py).
-Call init(src_dir, out_dir) first. Coordinates are 1920-wide plate pixels."""
+Call init(src_dir, out_dir) first. Coordinates are 1920-wide plate pixels.
+The original 2D art the extractors still read (old plates for colour grading, the
+lab furniture overlays) lives in archive/2d/Images; path() looks there too."""
 import os, cv2, numpy as np
 SRC = OUT = None
 EXPOSURE = 1.0
@@ -7,8 +9,16 @@ def init(src, out):
     global SRC, OUT
     SRC, OUT = src, out
     os.makedirs(out, exist_ok=True)
+def path(name):
+    """A source image: in Images/, or (the original 2D art) in archive/2d/Images/."""
+    p = os.path.join(SRC, name)
+    if not os.path.exists(p):
+        alt = os.path.join(SRC, '..', 'archive', '2d', 'Images', name)
+        if os.path.exists(alt): return alt
+    return p
+
 def load(name, alpha=False):
-    im = cv2.imread(os.path.join(SRC, name), cv2.IMREAD_UNCHANGED)
+    im = cv2.imread(path(name), cv2.IMREAD_UNCHANGED)
     if im is None: raise SystemExit(f'missing {name}')
     if im.ndim == 2: im = cv2.cvtColor(im, cv2.COLOR_GRAY2BGRA)
     if im.shape[2] == 3: im = cv2.cvtColor(im, cv2.COLOR_BGR2BGRA)
@@ -128,14 +138,17 @@ def rectify(im, t_max, ppm, ceiling=False, half_w=2.44):
     sy = (((YH - F * (H - CAM_H) / dep) if ceiling else (YH + F * CAM_H / dep)) * k).astype(np.float32)
     return cv2.remap(np.ascontiguousarray(im[..., :3]), sx, sy, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
 
-def extend_plate(img):
+def extend_plate(img, donor=None):
     """Widen a 16 ft wall plate (the x 60-1860 crop) to a 20 ft wall: on each side
     add a copy of the corner column and the outer wall panel squeezed into the rest
-    of the extra width, so the original corner column becomes a pilaster."""
+    of the extra width, so the original corner column becomes a pilaster.
+    donor: another plate of the same room to take the column and panel from, for
+    walls whose outer bays are painted with something else (the cryo lockers)."""
+    src = img if donor is None else donor
     h, w = img.shape[:2]
     k = w / 1800.0                                   # crop px per plate px
     ext, col = int(round(225 * k)), int(round(55 * k))
-    fill = lambda a, b: cv2.resize(img[:, int(a * k):int(b * k)], (ext - col, h), interpolation=cv2.INTER_AREA)
-    left = np.hstack([img[:, :col], fill(55, 530)])          # plate x 115-590 = the left panel
-    right = np.hstack([fill(1270, 1745), img[:, w - col:]])  # plate x 1330-1805 = the right panel
+    fill = lambda a, b: cv2.resize(src[:, int(a * k):int(b * k)], (ext - col, h), interpolation=cv2.INTER_AREA)
+    left = np.hstack([src[:, :col], fill(55, 530)])          # plate x 115-590 = the left panel
+    right = np.hstack([fill(1270, 1745), src[:, w - col:]])  # plate x 1330-1805 = the right panel
     return np.hstack([left, img, right])

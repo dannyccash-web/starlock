@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 
 const loader = new THREE.TextureLoader();
-const ART = new URL('../textures/art/', import.meta.url).href;
+const ART = new URL('../../textures/art/', import.meta.url).href;
 const cache = {};
 let ANISO = 8;
 export function setAnisotropy(a) { ANISO = a; }

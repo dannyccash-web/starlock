@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Starlock (2D, archived)</title>
+  <!-- Archived 2D version. Paths resolve from the repository root so it shares the
+       game's data, puzzle code, audio and item art with the 3D game; its own room
+       paintings and sprites live in archive/2d/Images (remapped by archive/2d/js/paths.js). -->
+  <base href="../../" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- The whole game lives in a fixed 1920x1080 stage that CSS scales to the viewport.
+       All hot-spot coordinates in scene data are expressed in this 1920x1080 space. -->
+  <div id="stage" class="stage">
+
+    <!-- START SCREEN -->
+    <section id="start-screen" class="screen active">
+      <!-- Layer 1: scrolling space, visible through the porthole's transparent center.
+           Two identical tiles side-by-side animate together so the loop is seamless. -->
+      <div class="start-bg-space" aria-hidden="true">
+        <img class="start-bg-space-tile" src="archive/2d/Images/starlock_start_screen_space.png" alt="" />
+        <img class="start-bg-space-tile" src="archive/2d/Images/starlock_start_screen_space.png" alt="" />
+      </div>
+      <!-- Layer 2: porthole frame (alpha PNG with transparent center). -->
+      <img class="start-bg" src="archive/2d/Images/starlock_start_screen.png" alt="" />
+      <!-- Layer 3: foreground content. -->
+      <div class="start-content">
+        <img class="start-logo" src="Images/starlock_logo_2.png" alt="Starlock" />
+        <!-- CONTINUE button — only visible when a save exists (JS shows it) -->
+        <button id="continue-button" class="start-btn start-btn--continue hidden" type="button"
+                data-tw-text="CONTINUE">CONTINUE</button>
+        <!-- START / NEW GAME — always visible; text changes when a save exists -->
+        <button id="start-button" class="start-btn" type="button"
+                data-tw-text="START">START</button>
+      </div>
+    </section>
+
+    <!-- GAME SCREEN -->
+    <section id="game-screen" class="screen">
+      <!-- Base plate (the wall image) -->
+      <div id="scene-plate" class="scene-plate"></div>
+
+      <!-- Sprite layer: items, decals, state overlays painted on top of the wall -->
+      <div id="sprite-layer" class="sprite-layer"></div>
+
+      <!-- Hot-spot layer: invisible click targets with optional debug outlines -->
+      <div id="hotspot-layer" class="hotspot-layer"></div>
+
+      <!-- Lighting / atmosphere overlay (CSS-tintable, free of new images) -->
+      <div id="atmosphere-layer" class="atmosphere-layer"></div>
+
+      <!-- Close-up / zoom-in viewer (hidden by default).
+           Two flavours:
+             1. Image close-up: hotspots layer holds invisible click rects.
+             2. HTML close-up (cryo_terminal): a controller mounts a full
+                interactive UI into #closeup-html. The image still serves
+                as the visual frame; no overlay tint is added.
+           The bottom-center down-arrow is shown for HTML close-ups so the
+           player has a turn-arrow-styled exit (the top-left "Back" button
+           stays for image close-ups). -->
+      <div id="closeup" class="closeup hidden">
+        <img id="closeup-image" class="closeup-image" alt="" />
+        <div id="closeup-hotspots" class="closeup-hotspots"></div>
+        <div id="closeup-html" class="closeup-html"></div>
+        <button id="closeup-back" class="closeup-back" type="button" data-tw-text="&larr; Back">&larr; Back</button>
+        <button id="closeup-down" class="turn-arrow turn-down hidden" type="button" aria-label="Back out of close-up">&#10095;</button>
+      </div>
+
+      <!-- Turn arrows -->
+      <button id="arrow-left" class="turn-arrow turn-left" type="button" aria-label="Turn left">&#10094;</button>
+      <button id="arrow-right" class="turn-arrow turn-right" type="button" aria-label="Turn right">&#10095;</button>
+
+      <!-- HUD: inventory + message bar -->
+      <div id="message-bar" class="message-bar"></div>
+      <div id="inventory" class="inventory"></div>
+
+      <!-- Hamburger menu toggle (top-left) -->
+      <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
+
+      <!-- Equipped-item indicator (only visible when an item is equipped) -->
+      <div id="equipped-indicator" class="equipped-indicator hidden" aria-live="polite">
+        <span class="eq-label" data-tw-text="Equipped">Equipped</span>
+        <span class="eq-icon" aria-hidden="true"></span>
+        <span class="eq-name"></span>
+      </div>
+
+      <!-- Slide-in game menu (Inventory / Settings / Return to Start) -->
+      <aside id="game-menu" class="game-menu" aria-label="Game menu" aria-hidden="true">
+        <header class="game-menu-header">
+          <h2 data-tw-text="Menu">Menu</h2>
+          <button id="menu-close" class="menu-close" type="button" aria-label="Close menu">&times;</button>
+        </header>
+        <nav class="game-menu-nav" role="tablist">
+          <button class="game-menu-tab active" data-tab="inventory" type="button" role="tab" aria-selected="true" data-tw-text="Inventory">Inventory</button>
+          <button class="game-menu-tab" data-tab="settings" type="button" role="tab" aria-selected="false" data-tw-text="Settings">Settings</button>
+        </nav>
+        <div class="game-menu-body">
+          <section data-panel="inventory" class="game-menu-panel active" role="tabpanel">
+            <div id="menu-inventory-grid" class="menu-inventory-grid"></div>
+            <p id="menu-inventory-empty" class="menu-empty-msg" data-tw-text="No items collected yet. Look around the ship.">No items collected yet. Look around the ship.</p>
+          </section>
+          <section data-panel="settings" class="game-menu-panel" role="tabpanel">
+            <h3 class="settings-section-title" data-tw-text="Audio">Audio</h3>
+            <div class="settings-row">
+              <label class="settings-label" for="vol-soundtrack" data-tw-text="Soundtrack">Soundtrack</label>
+              <input id="vol-soundtrack" class="settings-slider" type="range"
+                     min="0" max="1" step="0.01" value="0.45"
+                     aria-label="Soundtrack volume" />
+              <span id="vol-soundtrack-value" class="settings-value">45</span>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label" for="vol-effects" data-tw-text="Effects">Effects</label>
+              <input id="vol-effects" class="settings-slider" type="range"
+                     min="0" max="1" step="0.01" value="0.7"
+                     aria-label="Effects volume" />
+              <span id="vol-effects-value" class="settings-value">70</span>
+            </div>
+          </section>
+        </div>
+        <footer class="game-menu-footer">
+          <button id="menu-return-start" class="menu-action-btn danger" type="button" data-tw-text="Return to Start Screen">Return to Start Screen</button>
+        </footer>
+      </aside>
+
+      <!-- Debug toggle (press D in-game) -->
+      <div id="debug-badge" class="debug-badge hidden">DEBUG</div>
+    </section>
+
+  </div>
+
+  <!-- Engine + data. Order matters: data first, then systems, then boot.
+       audio.js must precede typewriter.js (typewriter pulls SFX from it),
+       and both must precede engine/ui (which call into Typewriter). -->
+  <script src="js/scenes.js"></script>
+  <script src="archive/2d/js/paths.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/typewriter.js"></script>
+  <script src="js/inventory.js"></script>
+  <script src="archive/2d/js/engine.js"></script>
+  <script src="js/cryo_terminal.js"></script>
+  <script src="js/cryo_chest_combo.js"></script>
+  <script src="js/scilab_log_terminal.js"></script>
+  <script src="js/scilab_upgrade_terminal.js"></script>
+  <script src="js/scilab_specimen_terminal.js"></script>
+  <script src="js/scilab_backlight.js"></script>
+  <script src="js/scilab_workbench.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export function makeMaterials(renderer) {
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const load = (f, srgb) => {
-    const t = new THREE.TextureLoader().load(new URL(`../textures/brushed_steel/${f}.jpg`, import.meta.url).href);
+    const t = new THREE.TextureLoader().load(new URL(`../../textures/brushed_steel/${f}.jpg`, import.meta.url).href);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.25, 1.25); t.anisotropy = aniso;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;

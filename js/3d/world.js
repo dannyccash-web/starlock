@@ -1,4 +1,4 @@
-// Starlock 3D — the ship: cryo bay + science lab joined by a sliding door,
+// Starlock — the ship: cryo bay + science lab joined by a sliding door,
 // click volumes for every hotspot in js/scenes.js, walkable areas and doors.
 import * as THREE from 'three';
 import { W, X, Y, P, GAP, DOOR, doorSlab, jambs } from './kit.js';

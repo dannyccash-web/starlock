@@ -1,12 +1,12 @@
 """
-Build the Cryo Sleep Bay textures for the 3D prototype from the original
-2D game art.
+Build the Cryo Sleep Bay textures for the 3D game from the game art
+(Images/ and the original 2D art in archive/2d/Images).
 
-    python3 tools/extract_art.py ../Images textures/art
+    python3 tools/extract_art.py Images textures/art      (from the repository root)
     (needs: pip install opencv-python numpy)
 
 Wall plates: uses the high-resolution Images/Cryo_Room_N.jpg (3840x2160) when
-present, otherwise the original Images/Cryo Room N.png. The two are pixel-
+present, otherwise the original archive/2d/Images/Cryo Room N.png. The two are pixel-
 aligned (same camera, 2x resolution), so every coordinate below is written in
 1920x1080 plate pixels and scaled to whichever image is being cropped.
 Art that only exists at the old resolution and lighting (pods, chests,
@@ -55,8 +55,8 @@ print('exposure', round(A.EXPOSURE, 3))
 
 # ---------------- wall plates ----------------
 PLATE = (60, 95, 1860, 937)
-def plate(name, im):
-    p = A.extend_plate(flatten(crop(im, *PLATE), 0.25, 0.5))    # 20 ft wide wall
+def plate(name, im, donor=None):
+    p = A.extend_plate(flatten(crop(im, *PLATE), 0.25, 0.5), donor)    # 20 ft wide wall
     save(name, p, normal_scale=0.5)
 
 # wall 2: replace the painted left panel (coat rack + jacket) with the right panel mirrored
@@ -64,7 +64,8 @@ w2c = w2.copy(); k2 = w2.shape[1] // 1920
 L0, L1, R0, R1, Y0, Y1 = (v * k2 for v in (100, 605, 1315, 1820, 190, 850))
 w2c[Y0:Y1, L0:L1, :3] = w2[Y0:Y1, R0:R1, :3][:, ::-1]
 save('cryo_metal_tile', flatten(crop(w4, 225, 420, 455, 650), 0.4, 0.9))   # tiles on the sides of wall parts
-plate('cryo_wall1', w1); plate('cryo_wall2', w2c); plate('cryo_wall3', w3); plate('cryo_wall4', w4)
+plain = flatten(crop(w3, *PLATE), 0.25, 0.5)      # the pod wall's plates are plain panels
+plate('cryo_wall1', w1, plain); plate('cryo_wall2', w2c); plate('cryo_wall3', w3); plate('cryo_wall4', w4)
 
 # Grabcut hint boxes below are in 1920-plate pixels relative to each crop; scale to the image.
 def hk(boxes, im): k = im.shape[1] / 1920.0; return [tuple(int(v * k) for v in b) for b in boxes]

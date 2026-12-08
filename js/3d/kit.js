@@ -1,4 +1,4 @@
-// Starlock 3D — shared room kit.
+// Starlock — shared room kit.
 //
 // Every room is 20 x 20 ft with an 8 ft ceiling. The wall paintings show 16 ft
 // of wall; the textures are widened to 20 ft (tools/artlib.py extend_plate) with
