@@ -83,8 +83,8 @@
             </dl>
             <h3 class="settings-section-title">Items</h3>
             <dl class="controls-list">
-              <dt>Select</dt><dd>Click an item here to hold it, then click where you want to use it. Click it again to put it away.</dd>
-              <dt><kbd>Esc</kbd></dt><dd>Put away the item you're holding.</dd>
+              <dt>Use</dt><dd>Click an item in the bar at the bottom of the screen to hold it, then click where you want to use it. Click it again, or press <kbd>Esc</kbd>, to put it away.</dd>
+              <dt>Look</dt><dd>In the Inventory tab, click an item to see it up close with a description.</dd>
             </dl>
           </section>
           <section data-panel="settings" class="game-menu-panel" role="tabpanel">
@@ -106,7 +106,7 @@
         </footer>
       </aside>
 
-      <!-- the selected item, shown beside the open menu -->
+      <!-- the item being looked at in the Inventory tab, shown beside the menu (js/ui.js) -->
       <div id="item-inspect" class="item-inspect" aria-live="polite">
         <div class="ii-img"></div>
         <div class="ii-name"></div>
@@ -134,7 +134,6 @@
   <script src="js/save.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/main.js"></script>
-  <script src="js/hud3d.js"></script>
   <script src="js/starfield.js"></script>
   <script type="module" src="js/3d/main.js"></script>
 </body>

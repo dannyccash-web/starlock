@@ -4,7 +4,8 @@
    Wires the in-game HUD chrome that lives outside the scene
    engine itself:
 
-     - Hamburger toggle + slide-in panel (Inventory / Settings)
+     - Hamburger toggle + slide-in panel (Inventory / Controls / Settings)
+     - Inventory: look at items (shown large beside the menu)
      - "Return to Start Screen" action (full reset via reload)
      - Equipped-item indicator chip
      - Settings panel: Soundtrack + Effects volume sliders
@@ -59,9 +60,10 @@
     // Re-render the inventory grid so any items that were added while
     // the menu was closed get a fresh typewriter animation now that
     // the player can actually see them.
-    renderInventoryPanel(Inventory.getItems(), Inventory.getEquipped());
+    renderInventoryPanel(Inventory.getItems());
   }
   function closeMenu() {
+    selectItem(null);
     menu.classList.remove("open");
     menu.setAttribute("aria-hidden", "true");
     menuToggle.setAttribute("aria-expanded", "false");
@@ -105,20 +107,25 @@
     panels.forEach((p) => {
       p.classList.toggle("active", p.dataset.panel === name);
     });
+    if (name !== "inventory") selectItem(null);
   }
   tabs.forEach((t) => t.addEventListener("click", () => activateTab(t.dataset.tab)));
 
   /* ---------- Inventory panel ----------
-     Card-style grid with item icon, name, description, and an
-     EQUIPPED tag. Clicking a card toggles equip via Inventory.
+     The menu is for looking at what you carry. Each card shows the item's
+     icon and name; clicking a card shows the item large beside the menu with
+     its description (#item-inspect). Closing the menu or leaving the
+     Inventory tab puts it away. Equipping is done during play, from the
+     item bar at the bottom of the screen.
 
-     Typewriter behaviour: each item's name + description type in
-     the FIRST time the player sees that card with the menu open.
-     After that the card just sets its text directly, so equipping/
-     unequipping doesn't re-fire the animation (and SFX) every time. */
+     Each item's name types in the FIRST time the player sees its card with
+     the menu open; after that it is set directly. */
   const typedItems = new Set();
+  const inspect = document.getElementById("item-inspect");
+  let selected = null;
 
-  function renderInventoryPanel(items, equipped) {
+  function renderInventoryPanel(items) {
+    if (selected && !items.includes(selected)) selectItem(null);
     invGrid.innerHTML = "";
     const menuOpen = menu.classList.contains("open");
     items.forEach((id) => {
@@ -126,44 +133,42 @@
       if (!def) return;
       const card = document.createElement("button");
       card.type = "button";
-      card.className = "menu-inv-card" + (equipped === id ? " equipped" : "");
+      card.className = "menu-inv-card" + (selected === id ? " selected" : "");
       card.dataset.itemId = id;
       card.innerHTML = `
         <div class="inv-img" style="background-image: url('${def.icon}')"></div>
         <div class="inv-name"></div>
-        <div class="inv-desc"></div>
-        <div class="inv-equip-tag">Equipped</div>
       `;
       const nameEl = card.querySelector(".inv-name");
-      const descEl = card.querySelector(".inv-desc");
-
-      // Animate this item's text only the first time it gets rendered
-      // *while the menu is visible* — otherwise the SFX plays for cards
-      // the player can't see. Once typed, the item is remembered for
-      // the rest of the session.
       if (menuOpen && !typedItems.has(id)) {
         typedItems.add(id);
-        Typewriter.type(nameEl, def.name,              { speed: 22 });
-        Typewriter.type(descEl, def.description || "", { speed: 14 });
+        Typewriter.type(nameEl, def.name, { speed: 22 });
       } else {
         nameEl.textContent = def.name;
-        descEl.textContent = def.description || "";
       }
-
-      card.addEventListener("click", () => {
-        const cur = Inventory.getEquipped();
-        Inventory.equip(cur === id ? null : id);
-      });
+      card.addEventListener("click", () => selectItem(selected === id ? null : id));
       invGrid.appendChild(card);
     });
-    // Empty-state message visibility
     if (items.length === 0) invEmpty.classList.remove("hidden");
     else                    invEmpty.classList.add("hidden");
   }
 
+  // Show (or with null, hide) the selected item beside the menu
+  function selectItem(id) {
+    selected = id;
+    invGrid.querySelectorAll(".menu-inv-card").forEach((c) => c.classList.toggle("selected", c.dataset.itemId === id));
+    if (!inspect) return;
+    const def = id && STARLOCK_DATA.ITEMS[id];
+    inspect.classList.toggle("show", !!def);
+    if (!def) return;
+    inspect.querySelector(".ii-img").style.backgroundImage = `url('${def.icon}')`;
+    inspect.querySelector(".ii-name").textContent = def.name;
+    inspect.querySelector(".ii-desc").textContent = def.description || "";
+  }
+
   /* ---------- Equipped indicator ----------
      The indicator chip has been removed from the HUD — equipping is
-     done via the inventory menu only, and the cursor change (handled
+     done from the item bar at the bottom of the screen, and the cursor change (handled
      by inventory.js) signals the equipped item visually. The element
      stays in the DOM but is always hidden. */
   function renderEquippedIndicator(_equipped) {
@@ -173,13 +178,13 @@
   /* ---------- Sync on inventory changes ---------- */
   document.addEventListener("inventory:change", (e) => {
     const { items, equipped } = e.detail;
-    renderInventoryPanel(items, equipped);
+    renderInventoryPanel(items);
     renderEquippedIndicator(equipped);
   });
 
   // Initial render in case the event already fired before this listener
   // was attached, or before any items exist.
-  renderInventoryPanel([], null);
+  renderInventoryPanel([]);
   renderEquippedIndicator(null);
 
   /* ---------- Return to Start Screen ---------- */

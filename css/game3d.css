@@ -44,7 +44,11 @@
 }
 }
 
-/* ---- the selected item, beside the open menu ---- */
+/* ---- inventory tab: cards show icon + name; the selected one is highlighted ---- */
+.menu-inv-card .inv-desc, .menu-inv-card .inv-equip-tag { display: none; }
+.menu-inv-card.selected { border-color: var(--hud-blue); box-shadow: 0 0 0 1px var(--hud-blue) inset, 0 0 18px rgba(108, 208, 255, 0.25); }
+
+/* ---- the item being looked at, beside the open menu ---- */
 .item-inspect {
   position: absolute; right: 450px; top: 50%; width: 460px; z-index: 9; pointer-events: none;
   padding: 28px 30px 30px; background: var(--hud-bg-strong); border: 1px solid var(--frame-stroke); border-radius: 4px;

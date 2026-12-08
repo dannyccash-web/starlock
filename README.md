@@ -17,8 +17,9 @@ step** and it runs on GitHub Pages.
 
 **Controls:** ← → turn · ↑ ↓ walk · click anything to step in and look closer ·
 right-click, click away, Esc or any arrow key steps back · ☰ opens the menu (Inventory,
-Controls, Settings) · D shows the click areas (debug). Selecting an item in the menu
-shows it large beside the menu with its name and description.
+Controls, Settings) · D shows the click areas (debug). Hold an item by clicking it in the bar at
+the bottom of the screen; clicking an item in the menu's Inventory tab shows it large
+beside the menu with its description.
 
 Clicking an object zooms the camera onto it before it reacts: footlockers open in
 front of you and are hollow, so you see what's inside and click it to take it, pod 4 swings its glass door round, the lab cabinet's doors open, and so on.
@@ -37,7 +38,7 @@ dark corridor ("room coming soon").
 The game rules live in plain scripts shared with the original 2D version:
 `js/scenes.js` (rooms, hotspots, items, close-ups), `js/audio.js`, `js/typewriter.js`,
 `js/inventory.js`, the close-up controllers (`js/cryo_*.js`, `js/scilab_*.js`),
-`js/save.js`, `js/ui.js` (menu) and `js/main.js` (start screen). `js/engine3d.js` runs
+`js/save.js`, `js/ui.js` (menu, item close-ups) and `js/main.js` (start screen). `js/engine3d.js` runs
 them with the same API the 2D engine had and hands drawing to the 3D view in
 `js/3d/`. Puzzle logic, text and items are edited in one place.
 
@@ -56,7 +57,6 @@ css/style.css            HUD, menu, start screen and close-up styles
 css/game3d.css           3D-specific styles (hover label, zoom/close-up modes, item panel)
 js/                      game data, engine (engine3d.js), controllers, inventory, save, menus
 js/starfield.js          the drifting stars behind the start-screen porthole
-js/hud3d.js              the selected-item panel beside the menu
 js/3d/main.js            renderer, movement + collision, picking, zoom-ins, doors, room tracking
 js/3d/world.js           both rooms, the shared door, click volumes, walkable areas
 js/3d/cryo.js            Cryo Sleep Bay: lockers, pods, footlockers, terminal
