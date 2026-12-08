@@ -19,6 +19,23 @@ const Engine = (() => {
 
   const state = { flags: new Set(), currentRoom: "cryo", currentWall: 0, activeCloseup: null, debug: false };
 
+  /* In 3D a footlocker's contents stay inside when it opens, so you can look in;
+     clicking the item takes it. The 2D rules hand the item over on opening, so
+     that hand-over is caught here and the item waits in the chest instead
+     (flag inchest_<item>; the 3D chest shows it until a takeFromChest action). */
+  const IN_CHEST = { coded_message: "chest2_002", schematic_1: "chest4_004", metal_shears: "cryo_chest_combo" };
+  let divert = null;
+  const addToInventory = Inventory.addItem.bind(Inventory);
+  Inventory.addItem = function (id) {
+    if (id === divert || (IN_CHEST[id] === "cryo_chest_combo" && state.activeCloseup === "cryo_chest_combo")) {
+      state.flags.add("inchest_" + id);
+      return;
+    }
+    return addToInventory(id);
+  };
+  // remastered art for flat close-ups
+  const CLOSEUP_ART = { cryo_chest_combo: "3d/textures/ui/closeup_chest_combo.jpg" };
+
   let view = null;                 // the 3D view, attached once the module has loaded
   const pending = [];              // calls made before the view exists
   const withView = (fn) => (view ? fn(view) : pending.push(fn));
@@ -80,7 +97,9 @@ const Engine = (() => {
         break;
       }
       case "pickup":
+        if (IN_CHEST[a.item] === hs.id) divert = a.item;
         Inventory.addItem(a.item);
+        divert = null;
         (a.flags || []).forEach(setFlag);
         if (a.message) showMessage(a.message);
         showPickupNotification(a.item);
@@ -101,6 +120,15 @@ const Engine = (() => {
             withView((v) => v.doorSfxPlayed());
           }
         } else if (a.onReject?.message) showMessage(a.onReject.message);
+        renderActive();
+        break;
+      }
+      case "takeFromChest": {
+        const def = STARLOCK_DATA.ITEMS[a.item];
+        clearFlag("inchest_" + a.item);
+        addToInventory(a.item);
+        showMessage(`You take the ${def ? def.name.toLowerCase() : a.item}.`);
+        showPickupNotification(a.item);
         renderActive();
         break;
       }
@@ -134,7 +162,7 @@ const Engine = (() => {
   function mountCloseup(id) {
     if (state.activeCloseup !== id) return;
     const c = STARLOCK_DATA.CLOSEUPS[id];
-    closeupImg.src = c.image;
+    closeupImg.src = CLOSEUP_ART[id] || c.image;
     closeupHs.innerHTML = "";
     closeupHtml.innerHTML = "";
     if (c.kind === "html") {
@@ -175,7 +203,7 @@ const Engine = (() => {
   /* ---------- Pickup toast (same as 2D) ---------- */
   function showPickupNotification(itemId) {
     const def = STARLOCK_DATA.ITEMS[itemId];
-    if (!def) return;
+    if (!def || state.flags.has("inchest_" + itemId)) return;     // still lying in the chest
     const old = document.getElementById("item-pickup-toast");
     if (old) old.remove();
     const toast = document.createElement("div");

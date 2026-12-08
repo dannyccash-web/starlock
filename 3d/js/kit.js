@@ -1,6 +1,8 @@
 // Starlock 3D — shared room kit.
 //
-// Every room is 16 x 16 ft with an 8 ft ceiling and is painted with the same
+// Every room is 20 x 20 ft with an 8 ft ceiling. The wall paintings show 16 ft
+// of wall; the textures are widened to 20 ft (tools/artlib.py extend_plate) with
+// a narrow panel and a new corner column at each end. Every room is painted with the same
 // wall layout (three bays, pilasters, a light over each bay, a door in the
 // middle of the door walls), so the cryo bay and the science lab are built
 // from these parts with their own art.
@@ -13,8 +15,9 @@
 import * as THREE from 'three';
 import { artMat, aBox, aPlane, aShape, aPipe, aExtrude, chamferRect, planarUV } from './art.js';
 
-export const W = 4.877, H = 2.438;                       // 16 ft x 8 ft
-export const SX = W / 1800, SY = H / 842;                // painting crop x 60-1860, y 95-937
+export const W = 6.096, H = 2.438;                       // 20 ft x 8 ft
+export const PW = 4.877;                                 // the 16 ft painted part of each wall
+export const SX = PW / 1800, SY = H / 842;               // painting crop x 60-1860, y 95-937
 export const X = (px) => (px - 960) * SX;
 export const Y = (py) => (937 - py) * SY;
 export const WALL = [-W / 2, 0, W, H];
@@ -78,7 +81,14 @@ export function plateWall(w, Pm, M, lights, { door = null, tile = 'cryo_metal_ti
     aBox(0.21, 2.26, 0.08, px, 0, 0, Pm, WALL, w, { side: S, tile: 0.6 });
     aBox(0.27, 0.18, 0.12, px, 0, 0, Pm, WALL, w, { side: S, tile: 0.6 });
   }
-  for (const s of [-1, 1]) aBox(0.15, 2.26, 0.06, s * (W / 2 - 0.075), 0, 0, Pm, WALL, w, { side: S, tile: 0.6 });
+  for (const s of [-1, 1]) {
+    aBox(0.15, 2.26, 0.06, s * (W / 2 - 0.075), 0, 0, Pm, WALL, w, { side: S, tile: 0.6 });     // corner column
+    aBox(0.15, 2.26, 0.06, s * (PW / 2 - 0.075), 0, 0, Pm, WALL, w, { side: S, tile: 0.6 });    // the painting's own corner column
+    const fw = W / 2 - 0.15 - PW / 2, fx = s * (PW / 2 + fw / 2);                                // narrow end panel
+    platePanel(fx, fw, Y(203), Y(838), Pm, w, tile, fw / (X(590) - X(115)));
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.006, 0.05), M.lamp);
+    strip.position.set(fx, 2.193, 0.05); w.add(strip);
+  }
   const runs = [[-W / 2 + 0.15, -0.99], [0.99, W / 2 - 0.15]];
   if (!door) runs.push([-0.757, 0.757]);
   for (const [a, b] of runs) {
@@ -100,10 +110,10 @@ export function plateWall(w, Pm, M, lights, { door = null, tile = 'cryo_metal_ti
 }
 
 // Octagonal wall panel: raised frame + inner plate, both showing the painting
-export function platePanel(cx, pw, top, bottom, Pm, parent, tile = 'cryo_metal_tile') {
-  const h = top - bottom, cy = (top + bottom) / 2, S = tiled(tile);
-  aExtrude(chamferRect(pw - 0.1, h - 0.1, 0.16, cx, cy), 0.008, 0.003, 0, Pm, WALL, parent, [], S);
-  aExtrude(chamferRect(pw, h, 0.2, cx, cy), 0.03, 0.01, 0, Pm, WALL, parent, [chamferRect(pw - 0.16, h - 0.16, 0.165, cx, cy)], S);
+export function platePanel(cx, pw, top, bottom, Pm, parent, tile = 'cryo_metal_tile', k = 1) {
+  const h = top - bottom, cy = (top + bottom) / 2, S = tiled(tile), b = 0.16 * Math.min(1, k * 1.6);
+  aExtrude(chamferRect(pw - 0.1 * k, h - 0.1, 0.16 * k, cx, cy), 0.008, 0.003, 0, Pm, WALL, parent, [], S);
+  aExtrude(chamferRect(pw, h, 0.2 * k, cx, cy), 0.03, 0.01, 0, Pm, WALL, parent, [chamferRect(pw - b, h - 0.16, 0.165 * k, cx, cy)], S);
 }
 export const panelsAt = (xs, Pm, w, tile) => xs.forEach((x) => platePanel(x, X(590) - X(115), Y(203), Y(838), Pm, w, tile));
 
@@ -154,9 +164,12 @@ export function doorSlab(M, matA, matB, t = 0.05) {
 
 // Floor and ceiling: straightened strips along each wall + tiled centres
 export function floorAndCeiling(room, M, prefix) {
-  strips(room, `${prefix}_floor_strip`, 1.0, 0.001, false, `${prefix}_floor_tile`, [0.87, 0.51]);
+  // the floor: one painted image (Images/floor.jpg) across the whole room
+  const fm = artMat('floor', { roughness: 0.5, metalness: 0.45 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, W).rotateX(-Math.PI / 2).translate(0, 0.001, 0), fm);
+  floor.receiveShadow = true; room.add(floor);
   strips(room, `${prefix}_ceiling_strip`, 0.56, H - 0.001, true, `${prefix}_ceiling_tile`, [0.5, 0.42]);
-  for (const t of [-1.17, 1.17]) for (const along of [0, 1]) {
+  for (const t of [-1.46, 1.46]) for (const along of [0, 1]) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(along ? 0.2 : W, 0.1, along ? W : 0.2), M.trimDark);
     b.position.set(along ? t : 0, H - 0.05, along ? 0 : t); b.castShadow = b.receiveShadow = true; room.add(b);
   }

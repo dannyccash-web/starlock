@@ -52,6 +52,21 @@ export function buildWorld(scene, M) {
   const volumes = [];
   const volMat = new THREE.MeshBasicMaterial({ visible: false });
   const dbgMat = new THREE.MeshBasicMaterial({ color: 0x6cd0ff, wireframe: true, transparent: true, opacity: 0.6 });
+  function addVolume(roomId, i, wall, list, cfg, b) {
+    let x0, x1, y0, y1, z0, z1;
+    const face = cfg.face && b.faces[cfg.face];
+    if (cfg.box) [x0, x1, y0, y1, z0, z1] = cfg.box;
+    else if (face) { x0 = face.cx - face.w / 2; x1 = face.cx + face.w / 2; y0 = face.cy - face.h / 2; y1 = face.cy + face.h / 2; z0 = 0; z1 = face.z + 0.01; }
+    else {
+      const [gx, gy, gw, gh] = list[0].geom || list[0].bbox, p = P(cfg.p || 0);
+      x0 = p.x(gx); x1 = p.x(gx + gw); y0 = Math.max(p.y(gy + gh), 0); y1 = p.y(gy);
+      z0 = cfg.z0 ?? 0; z1 = cfg.z1 ?? 0.1;
+    }
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), volMat);
+    m.userData.volume = { room: roomId, wall: i, list, cfg, face: cfg.face || null,
+      rect: { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0, z: z1 }, obj: wall };
+    wall.add(m); volumes.push(m);
+  }
   for (const [roomId, r] of Object.entries(ROOMS)) {
     const data = STARLOCK_DATA.ROOMS[roomId], b = built[roomId];
     data.walls.forEach((wd, i) => {
@@ -62,24 +77,9 @@ export function buildWorld(scene, M) {
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(hs);
       }
-      for (const list of groups.values()) {
-        const cfg = Object.assign({}, ...list.map((h) => cfgs[h.id] || {}));
-        let x0, x1, y0, y1, z0, z1;
-        const face = cfg.face && b.faces[cfg.face];
-        if (cfg.box) [x0, x1, y0, y1, z0, z1] = cfg.box;
-        else if (face) { x0 = face.cx - face.w / 2; x1 = face.cx + face.w / 2; y0 = face.cy - face.h / 2; y1 = face.cy + face.h / 2; z0 = 0; z1 = face.z + 0.01; }
-        else {
-          const [gx, gy, gw, gh] = list[0].geom || list[0].bbox, p = P(cfg.p || 0);
-          x0 = p.x(gx); x1 = p.x(gx + gw); y0 = p.y(gy + gh); y1 = p.y(gy);
-          z0 = cfg.z0 ?? 0; z1 = cfg.z1 ?? 0.1;
-          y0 = Math.max(y0, 0);
-        }
-        const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), volMat);
-        m.userData.volume = { room: roomId, wall: i, list, cfg, face: cfg.face || null,
-          rect: { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0, z: z1 }, obj: wall };
-        wall.add(m); volumes.push(m);
-      }
+      for (const list of groups.values()) addVolume(roomId, i, wall, list, Object.assign({}, ...list.map((h) => cfgs[h.id] || {})), b);
     });
+    for (const e of b.extra || []) addVolume(roomId, e.wall, b.walls[r.kOfWall(e.wall)], [e.hs], e.cfg, b);
   }
   const faces = { ...built.cryo.faces, ...built.science_lab.faces };
 

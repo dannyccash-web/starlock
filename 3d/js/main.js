@@ -11,7 +11,7 @@ import { buildWorld, ROOMS, LAB_X } from './world.js';
 const STAGE_W = 1920, STAGE_H = 1080;
 const $ = (id) => document.getElementById(id);
 const gameScreen = $('game-screen'), canvas = $('view3d'), closeupEl = $('closeup'), closeupHtml = $('closeup-html');
-const hoverLabel = $('hover-label'), loadingEl = $('loading3d'), zoomExit = $('zoom-exit');
+const hoverLabel = $('hover-label'), loadingEl = $('loading3d');
 
 // ---------- renderer / scene / camera ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -249,14 +249,6 @@ function endFocusImmediately() {
   closeupEl.classList.remove('face-mode', 'flat-mode', 'shown');
 }
 
-function snapTurn(dir) {
-  if (view.mode === 'focused') { exitZoom(); return; }
-  if (view.mode !== 'walk') return;
-  view.mode = 'turning';
-  const yaw = Math.round(player.yaw / (Math.PI / 2)) * (Math.PI / 2) + dir * Math.PI / 2;
-  tweenTo({ pos: camera.position.clone(), yaw, pitch: PITCH }, 0.55, () => { player.yaw = yaw; view.mode = 'walk'; Engine._triggerSave(); });
-}
-
 // gotoRoom: walk through the doorway into the other room, facing its startWall
 function walkThrough(room, wall) {
   if (view.mode === 'auto') return;
@@ -304,6 +296,7 @@ function placeFaceUI() {
   const pts = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) =>
     new THREE.Vector3(f.cx + sx * f.w / 2, f.cy + sy * f.h / 2, f.z).applyMatrix4(f.obj.matrixWorld).project(camera));
   const xs = pts.map((p) => (p.x + 1) / 2 * STAGE_W), ys = pts.map((p) => (1 - p.y) / 2 * STAGE_H);
+  view.faceRect = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   const [ax, ay, aw, ah] = f.art;
   const kx = (Math.max(...xs) - Math.min(...xs)) / aw, ky = (Math.max(...ys) - Math.min(...ys)) / ah;
   closeupHtml.style.transform = `matrix(${kx}, 0, 0, ${ky}, ${Math.min(...xs) - ax * kx}, ${Math.min(...ys) - ay * ky})`;
@@ -354,9 +347,18 @@ function updateHover() {
   } else hoverLabel.classList.remove('show');
 }
 canvas.addEventListener('click', () => {
-  if ((view.mode !== 'walk' && view.mode !== 'focused') || view.faceId) return;
+  if (view.mode !== 'walk' && view.mode !== 'focused') return;
+  if (view.faceId) {                               // at a screen: clicking off the screen steps back
+    const r = view.faceRect;
+    if (r && (mouse.x < r[0] || mouse.x > r[2] || mouse.y < r[1] || mouse.y > r[3])) exitZoom();
+    return;
+  }
   updateHover();
-  if (!hovered) { Engine.missClick(); return; }
+  if (!hovered) {
+    if (view.mode === 'focused' && !Inventory.getEquipped()) exitZoom();
+    else Engine.missClick();
+    return;
+  }
   activate(hovered);
 });
 function activate(mesh) {
@@ -388,10 +390,12 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => keys.delete(e.key));
 addEventListener('blur', () => keys.clear());
-zoomExit.addEventListener('click', () => exitZoom());
 $('closeup-down').addEventListener('click', () => exitZoom());
-$('arrow-left').addEventListener('click', () => snapTurn(1));
-$('arrow-right').addEventListener('click', () => snapTurn(-1));
+// the mouse steps back too: right-click anywhere, or click away from what you're looking at
+addEventListener('contextmenu', (e) => {
+  if (!gameScreen.classList.contains('active')) return;
+  if (view.mode === 'focused' || view.mode === 'moving' || Engine._state.activeCloseup) { e.preventDefault(); exitZoom(); }
+});
 
 // ---------- loop ----------
 let last = performance.now();

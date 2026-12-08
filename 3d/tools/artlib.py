@@ -127,3 +127,15 @@ def rectify(im, t_max, ppm, ceiling=False, half_w=2.44):
     sx = ((960 + F * XX / dep) * k).astype(np.float32)
     sy = (((YH - F * (H - CAM_H) / dep) if ceiling else (YH + F * CAM_H / dep)) * k).astype(np.float32)
     return cv2.remap(np.ascontiguousarray(im[..., :3]), sx, sy, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+
+def extend_plate(img):
+    """Widen a 16 ft wall plate (the x 60-1860 crop) to a 20 ft wall: on each side
+    add a copy of the corner column and the outer wall panel squeezed into the rest
+    of the extra width, so the original corner column becomes a pilaster."""
+    h, w = img.shape[:2]
+    k = w / 1800.0                                   # crop px per plate px
+    ext, col = int(round(225 * k)), int(round(55 * k))
+    fill = lambda a, b: cv2.resize(img[:, int(a * k):int(b * k)], (ext - col, h), interpolation=cv2.INTER_AREA)
+    left = np.hstack([img[:, :col], fill(55, 530)])          # plate x 115-590 = the left panel
+    right = np.hstack([fill(1270, 1745), img[:, w - col:]])  # plate x 1330-1805 = the right panel
+    return np.hstack([left, img, right])

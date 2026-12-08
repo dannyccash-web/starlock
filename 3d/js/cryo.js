@@ -31,28 +31,47 @@ function locker(cropName, M, { w = 0.70, h = 2.18, d = 0.44 } = {}) {
   return g;
 }
 
-// Footlocker: front from its painting, sides tiled from the same metal; the lid opens
-export function chest(cropName, { w = 0.84, h = 0.46, d = 0.45 } = {}) {
+// Footlocker, hollow: four walls and a floor with the lid hinged at the back.
+// Textures come from the remastered chest art (tools/extract_lab.py): lid band and
+// front from the closed picture, the front while open, the foam lid lining and the
+// inside walls from the open picture, metal sides from the front panel.
+const IN_CHEST = { '002': 'coded_message', '003': 'metal_shears', '004': 'schematic_1' };
+function faceBox(w, h, d, mats, planar = [4]) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const orig = geo.attributes.uv.clone();
+  boxUV(geo, 0.3);
+  for (const f of planar) for (let v = f * 4; v < f * 4 + 4; v++) geo.attributes.uv.setXY(v, orig.getX(v), orig.getY(v));
+  const m = new THREE.Mesh(geo, mats); m.castShadow = m.receiveShadow = true;
+  return m;
+}
+export function chest(k, { w = 0.84, h = 0.46, d = 0.45 } = {}) {
   const g = new THREE.Group();
-  const front = artMat(cropName, { roughness: 0.5, metalness: 0.45 });
-  const side = artMat(cropName + '_side', { roughness: 0.65, metalness: 0.4, repeat: [0.5, 1.07] });
-  const mats = [side, side, side, side, front, side];
-  const hb = h * 0.74, R = [-w / 2, 0, w, h];
-  const make = (y0, y1) => {
-    const geo = new THREE.BoxGeometry(w, y1 - y0, d).translate(0, (y0 + y1) / 2, 0);
-    const fr = planarUV(geo.clone(), R).attributes.uv;
-    boxUV(geo, 0.28);
-    const n = geo.attributes.normal, uv = geo.attributes.uv;
-    for (let i = 0; i < n.count; i++) if (n.getZ(i) > 0.5) uv.setXY(i, fr.getX(i), fr.getY(i));
-    return geo;
-  };
-  const body = new THREE.Mesh(make(0, hb), mats); body.castShadow = body.receiveShadow = true; g.add(body);
-  const inside = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.06, d - 0.06).rotateX(-Math.PI / 2).translate(0, hb + 0.001, 0),
-    new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1, envMapIntensity: 0 }));
-  g.add(inside);
+  const mat = (n, o = {}) => artMat(`cryo_chest${k}_${n}`, { roughness: 0.5, metalness: 0.45, ...o });
+  const tiledM = (n, e = 0) => { const m = artMat(`cryo_chest${k}_${n}`, { roughness: 0.6, metalness: 0.4, emissive: e }); for (const t of [m.map, m.normalMap]) if (t) t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; return m; };
+  const side = tiledM('side'), inner = tiledM('inner', 0.25);      // a little glow so the inside isn't pitch black
+  const frontShut = mat('bodyc'), frontOpen = mat('body'), lidFront = mat('lid'), foam = mat('foam', { roughness: 0.9, metalness: 0.05 });
+  const hl = h * 0.25, hb = h - hl, t = 0.035;
+  const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+  //                               +x     -x     +y     -y     +z     -z
+  const front = add(faceBox(w, hb, t, [side, side, side, side, frontShut, inner]), 0, hb / 2, d / 2 - t / 2);
+  add(faceBox(w, hb, t, [side, side, side, side, inner, side], []), 0, hb / 2, -d / 2 + t / 2);
+  add(faceBox(t, hb, d - 2 * t, [inner, side, side, side, side, side], []), -w / 2 + t / 2, hb / 2, 0);
+  add(faceBox(t, hb, d - 2 * t, [side, inner, side, side, side, side], []), w / 2 - t / 2, hb / 2, 0);
+  add(faceBox(w - 2 * t, t, d - 2 * t, [inner, inner, inner, side, inner, inner], []), 0, t / 2, 0);
   const pivot = new THREE.Group(); pivot.position.set(0, hb, -d / 2); g.add(pivot);
-  const lid = new THREE.Mesh(make(hb, h).translate(0, -hb, d / 2), mats); lid.castShadow = lid.receiveShadow = true; pivot.add(lid);
-  g.userData = { lid: pivot, open: 0, target: 0, angle: 100 };
+  const lid = faceBox(w, hl, d, [side, side, side, foam, lidFront, side], [3, 4]);
+  lid.position.set(0, hl / 2, d / 2); pivot.add(lid);
+  g.userData = { lid: pivot, open: 0, target: 0, angle: 100, front, frontShut, frontOpen };
+  // what's inside: the item's own icon lying in the bottom, until you take it
+  const item = IN_CHEST[k];
+  if (item) {
+    const tex = new THREE.TextureLoader().load(STARLOCK_DATA.ITEMS[item].icon);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26),
+      new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.6, transparent: true, alphaTest: 0.4, roughness: 0.7 }));
+    card.rotation.x = -Math.PI / 2 + 0.35; card.position.set(0, t + 0.06, 0.0);
+    g.add(card); g.userData.item = { id: item, card };
+  }
   return g;
 }
 
@@ -117,7 +136,7 @@ function hose(points) {
 //   box: [x0, x1, y0, y1, z0, z1] in wall space;  otherwise the painted rect
 //   at depth p, from z0 to z1.  zoom: false = act without zooming in.
 //   face: the close-up whose UI is laid over this object's screen.
-const chestBox = (x) => ({ box: [x - 0.43, x + 0.43, 0, 0.47, 0.13, 0.59] });
+const chestBox = (x) => ({ box: [x - 0.43, x + 0.43, 0, 0.47, 0.13, 0.59], pitch: -60, view: { cy: 0.2 } });
 const podBox = (x) => ({ box: [x - 0.47, x + 0.47, 0, 2.0, 0.03, 0.97], view: { cy: 1.12, h: 1.45, fill: 0.95 } });
 export const CRYO_HS = [
   { terminal: { face: 'cryo_terminal', z1: 0.1 }, eva_suit: { box: [1.035, 1.735, 0, 2.18, 0, 0.46] } },
@@ -143,7 +162,7 @@ export function buildCryo(root, M) {
   };
   const faces = {}, chests = {};
   const placeChest = (wall, cropName, x, key) => {
-    const c = chest(cropName); c.position.set(x, 0, 0.355); wall.add(c);
+    const c = chest(key); c.position.set(x, 0, 0.355); wall.add(c);
     animated.push(c); chests[key] = c;
     blockRect(wall, x - 0.42, x + 0.42, 0.13, 0.58);
   };
@@ -232,6 +251,7 @@ export function buildCryo(root, M) {
     chests['002'].userData.target = has('chest2_002_opened') ? 1 : 0;
     chests['003'].userData.target = has('chest4_003_opened') ? 1 : 0;
     chests['004'].userData.target = has('chest4_004_opened') ? 1 : 0;
+    for (const c of Object.values(chests)) if (c.userData.item) c.userData.item.card.visible = has('inchest_' + c.userData.item.id);
     pod4.userData.target = has('pod4_opened') ? 1 : 0;
     pod4.userData.occupant.visible = !has('bridge_door_unlocked');
     wirebox.material = has('pod4_wiring_repaired') ? wireB : wireA;
@@ -247,11 +267,19 @@ export function buildCryo(root, M) {
       u.open = u.target > u.open ? Math.min(u.target, u.open + dt / 0.7) : Math.max(u.target, u.open - dt / 0.7);
       const e = u.open < 0.5 ? 4 * u.open ** 3 : 1 - (-2 * u.open + 2) ** 3 / 2;
       if (u.lid) u.lid.rotation.x = -e * THREE.MathUtils.degToRad(u.angle);
+      if (u.front) u.front.material[4] = u.open > 0.03 ? u.frontOpen : u.frontShut;
       if (u.door) u.door.rotation.y = e * THREE.MathUtils.degToRad(150);
       moving = true;
     }
     return moving;
   }
 
-  return { walls, lights, obstacles, faces, sync, update, hs: CRYO_HS };
+  // clicking an item lying in an open chest takes it (3D only: the 2D game hands it over on opening)
+  const extra = [];
+  for (const [key, wall] of [['002', 1], ['003', 3], ['004', 3]]) {
+    const c = chests[key], id = c.userData.item.id, x = c.position.x;
+    extra.push({ wall, cfg: { box: [x - 0.38, x + 0.38, 0.02, 0.34, 0.16, 0.56], zoom: false },
+      hs: { id: 'take_' + id, label: STARLOCK_DATA.ITEMS[id].name, showIf: { all: ['inchest_' + id] }, action: { type: 'takeFromChest', item: id } } });
+  }
+  return { walls, lights, obstacles, faces, sync, update, hs: CRYO_HS, extra };
 }

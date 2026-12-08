@@ -13,11 +13,12 @@ step** and it runs on GitHub Pages like the 2D game.
   block ES modules from `file://`).
 
 **Controls:** ← → turn · ↑ ↓ walk · click anything to step in and look closer ·
-Esc, any arrow key or the ⌄ button steps back · the on-screen ‹ › arrows turn 90° ·
-☰ opens the inventory / settings menu · D shows the click areas (debug).
+right-click, click away, Esc or any arrow key steps back · ☰ opens the menu (Inventory,
+Controls, Settings) · D shows the click areas (debug). Selecting an item in the menu
+shows it large beside the menu with its name and description.
 
-Clicking an object zooms the camera onto it before it reacts: chests open in front
-of you, pod 4 swings its glass door round, the lab cabinet's doors open, and so on.
+Clicking an object zooms the camera onto it before it reacts: footlockers open in
+front of you and are hollow, so you see what's inside and click it to take it, pod 4 swings its glass door round, the lab cabinet's doors open, and so on.
 Clicking a **screen** (cryo terminal, card-upgrade terminal, specimen monitor, mission
 log monitor, backlit display) fills the view with the 3D screen and lays the 2D game's
 own interactive UI exactly over it. The combination lock and the workbench fade in
@@ -51,6 +52,7 @@ the first one whose `showIf`/`hideIf` passes is used, exactly like the 2D game.
   index.html             start screen + game screen (2D game's HUD) + script order
   css/game3d.css         3D-only styles (hover label, zoom/close-up modes, loading)
   js/engine3d.js         game engine (2D API: flags, actions, close-ups, messages, saving)
+  js/hud3d.js            the selected-item panel beside the menu
   js/main.js             renderer, movement + collision, picking, zoom-ins, doors, room tracking
   js/world.js            both rooms, the shared door, click volumes, walkable areas
   js/cryo.js             Cryo Sleep Bay: lockers, pods, chests, terminal
@@ -65,8 +67,10 @@ the first one whose `showIf`/`hideIf` passes is used, exactly like the 2D game.
   tools/artlib.py        shared helpers for the two scripts
 ```
 
-Units are metres: each room is 4.877 × 4.877 m (16 × 16 ft) with a 2.438 m (8 ft)
-ceiling; eye height is 1.45 m. The lab sits beyond cryo wall 2 with a 0.3 m wall
+Units are metres: each room is 6.096 × 6.096 m (20 × 20 ft) with a 2.438 m (8 ft)
+ceiling; eye height is 1.45 m. The paintings show 16 ft of wall; their textures are
+widened to 20 ft with a narrow panel and a new corner column at each end, and the
+furniture stays where it's painted. The lab sits beyond cryo wall 2 with a 0.3 m wall
 between them. Wall numbering matches `js/scenes.js`.
 
 ## The original art as textures
@@ -85,8 +89,13 @@ between them. Wall numbering matches `js/scenes.js`.
   the 2D UI lines up on them.
 - **Figures** (the EVA suits, the lab coat) are cut out and given real volume from a
   rounded depth profile of their silhouette (`*_depth.png`).
-- **Floor and ceiling** are straightened out of the perspective strips at the bottom
-  and top of the paintings.
+- **Floor:** `Images/floor.jpg` covers each whole floor. **Ceiling:** straightened out of
+  the perspective strip at the top of the paintings.
+- **Footlockers** use the remastered `Cryo Room N 00X closed/open.jpg` art: lid band and
+  shut front from the closed picture; front, foam lid lining and inside walls from the
+  open one. **Screens** and the combination-lock close-up use the remastered close-ups
+  (`Cryo Room 1 Terminal Closeup.jpg`, `Science Lab 2/3/4 Terminal.jpg`,
+  `Cryo Room 4 Chest Closeup.jpg`).
 
 Rebuild the textures after changing the art (needs `pip install opencv-python numpy`):
 

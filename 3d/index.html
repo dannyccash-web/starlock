@@ -47,13 +47,9 @@
         <button id="closeup-down" class="turn-arrow turn-down hidden" type="button" aria-label="Back out of close-up">&#10095;</button>
       </div>
 
-      <button id="arrow-left" class="turn-arrow turn-left" type="button" aria-label="Turn left">&#10094;</button>
-      <button id="arrow-right" class="turn-arrow turn-right" type="button" aria-label="Turn right">&#10095;</button>
-      <button id="zoom-exit" class="turn-arrow turn-down" type="button" aria-label="Step back" title="Step back (Esc / arrow keys)">&#10095;</button>
 
       <div id="message-bar" class="message-bar"></div>
       <div id="inventory" class="inventory"></div>
-      <div class="help3d"><b>&larr;</b><b>&rarr;</b> turn &nbsp; <b>&uarr;</b><b>&darr;</b> walk &nbsp;&middot;&nbsp; click things to look closer</div>
 
       <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
       <div id="equipped-indicator" class="equipped-indicator hidden" aria-live="polite">
@@ -69,12 +65,30 @@
         </header>
         <nav class="game-menu-nav" role="tablist">
           <button class="game-menu-tab active" data-tab="inventory" type="button" role="tab" aria-selected="true" data-tw-text="Inventory">Inventory</button>
+          <button class="game-menu-tab" data-tab="controls" type="button" role="tab" aria-selected="false" data-tw-text="Controls">Controls</button>
           <button class="game-menu-tab" data-tab="settings" type="button" role="tab" aria-selected="false" data-tw-text="Settings">Settings</button>
         </nav>
         <div class="game-menu-body">
           <section data-panel="inventory" class="game-menu-panel active" role="tabpanel">
             <div id="menu-inventory-grid" class="menu-inventory-grid"></div>
             <p id="menu-inventory-empty" class="menu-empty-msg" data-tw-text="No items collected yet. Look around the ship.">No items collected yet. Look around the ship.</p>
+          </section>
+          <section data-panel="controls" class="game-menu-panel" role="tabpanel">
+            <h3 class="settings-section-title">Moving</h3>
+            <dl class="controls-list">
+              <dt><kbd>&larr;</kbd><kbd>&rarr;</kbd></dt><dd>Turn left / right</dd>
+              <dt><kbd>&uarr;</kbd><kbd>&darr;</kbd></dt><dd>Walk forward / back</dd>
+            </dl>
+            <h3 class="settings-section-title">Looking closer</h3>
+            <dl class="controls-list">
+              <dt>Click</dt><dd>Step up to something and use it. Labels appear as you move the mouse over things you can use.</dd>
+              <dt>Step back</dt><dd>Right-click, click away from what you're looking at, press <kbd>Esc</kbd> or any arrow key.</dd>
+            </dl>
+            <h3 class="settings-section-title">Items</h3>
+            <dl class="controls-list">
+              <dt>Select</dt><dd>Click an item here to hold it, then click where you want to use it. Click it again to put it away.</dd>
+              <dt><kbd>Esc</kbd></dt><dd>Put away the item you're holding.</dd>
+            </dl>
           </section>
           <section data-panel="settings" class="game-menu-panel" role="tabpanel">
             <h3 class="settings-section-title" data-tw-text="Audio">Audio</h3>
@@ -94,6 +108,13 @@
           <button id="menu-return-start" class="menu-action-btn danger" type="button" data-tw-text="Return to Start Screen">Return to Start Screen</button>
         </footer>
       </aside>
+
+      <!-- the selected item, shown beside the open menu -->
+      <div id="item-inspect" class="item-inspect" aria-live="polite">
+        <div class="ii-img"></div>
+        <div class="ii-name"></div>
+        <div class="ii-desc"></div>
+      </div>
 
       <div id="loading3d" class="loading3d">LOADING THE SHIP&hellip;</div>
       <div id="debug-badge" class="debug-badge hidden">DEBUG</div>
@@ -116,6 +137,7 @@
   <script src="js/save.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/main.js"></script>
+  <script src="3d/js/hud3d.js"></script>
   <script type="module" src="3d/js/main.js"></script>
 </body>
 </html>

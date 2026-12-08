@@ -56,7 +56,7 @@ print('exposure', round(A.EXPOSURE, 3))
 # ---------------- wall plates ----------------
 PLATE = (60, 95, 1860, 937)
 def plate(name, im):
-    p = flatten(crop(im, *PLATE), 0.25, 0.5)
+    p = A.extend_plate(flatten(crop(im, *PLATE), 0.25, 0.5))    # 20 ft wide wall
     save(name, p, normal_scale=0.5)
 
 # wall 2: replace the painted left panel (coat rack + jacket) with the right panel mirrored

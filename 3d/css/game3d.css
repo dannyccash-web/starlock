@@ -23,13 +23,6 @@
 }
 .loading3d.done { opacity: 0; pointer-events: none; }
 
-.help3d {
-  position: absolute; left: 110px; bottom: 30px; font: 500 17px/1 "Eurostile", "Bahnschrift", system-ui, sans-serif;
-  letter-spacing: 0.08em; color: rgba(160, 210, 235, 0.6); pointer-events: none;
-}
-.help3d b { color: var(--hud-blue); font-weight: 500; border: 1px solid var(--hud-blue-dim); padding: 1px 7px; margin: 0 2px; border-radius: 3px; }
-body.zoomed .help3d { opacity: 0; }
-
 /* Close-up laid over a 3D screen: no backdrop, the UI layer is moved onto the screen every frame */
 .closeup.face-mode { background: transparent; pointer-events: none; }
 .closeup.face-mode .closeup-image, .closeup.face-mode .closeup-back { display: none; }
@@ -40,11 +33,8 @@ body.zoomed .help3d { opacity: 0; }
 .closeup.flat-mode { opacity: 0; transition: opacity 450ms ease; }
 .closeup.flat-mode.shown { opacity: 1; }
 
-/* one exit for every zoom-in: the down chevron (also Esc / any arrow key) */
-#closeup-down { display: none !important; }
-#zoom-exit { display: none; z-index: 9; }
-body.zoomed #zoom-exit { display: block; }
-body.zoomed .inventory { bottom: 96px; }
+/* stepping back is done with the keys or the mouse, so no on-screen arrows */
+#closeup-down, .closeup-back { display: none !important; }
 .inventory:empty { display: none; }
 
 /* the start screen's space view drifts slowly behind the porthole */
@@ -53,3 +43,52 @@ body.zoomed .inventory { bottom: 96px; }
   from { transform: scale(1.08) translate(1.5%, 0.6%); }
   to   { transform: scale(1.0) translate(0, 0); }
 }
+
+/* ---- the selected item, beside the open menu ---- */
+.item-inspect {
+  position: absolute; right: 450px; top: 50%; width: 460px; z-index: 9; pointer-events: none;
+  padding: 28px 30px 30px; background: var(--hud-bg-strong); border: 1px solid var(--frame-stroke); border-radius: 4px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); backdrop-filter: blur(6px);
+  opacity: 0; transform: translate(24px, -50%); transition: opacity 220ms ease, transform 280ms ease;
+}
+.item-inspect.show { opacity: 1; transform: translate(0, -50%); }
+.item-inspect .ii-img { width: 100%; height: 300px; background: center / contain no-repeat; filter: drop-shadow(0 8px 18px rgba(0,0,0,0.6)); }
+.item-inspect .ii-name {
+  margin-top: 20px; font: 600 30px/1.1 "Eurostile", "Bahnschrift", system-ui, sans-serif; letter-spacing: 0.04em; color: var(--hud-blue);
+}
+.item-inspect .ii-desc { margin-top: 12px; min-height: 3em; font: 400 20px/1.5 "Eurostile", "Bahnschrift", system-ui, sans-serif; color: rgba(215, 232, 240, 0.88); }
+
+/* ---- controls panel ---- */
+.controls-list { display: grid; grid-template-columns: 110px 1fr; gap: 12px 16px; margin: 6px 0 26px; align-items: baseline; }
+.controls-list dt { font: 600 15px/1.3 "Eurostile", "Bahnschrift", system-ui, sans-serif; color: var(--hud-blue); letter-spacing: 0.05em; }
+.controls-list dd { margin: 0; font: 400 16px/1.45 "Eurostile", "Bahnschrift", system-ui, sans-serif; color: rgba(215, 232, 240, 0.85); }
+.controls-list kbd, .controls-list dd kbd {
+  display: inline-block; min-width: 26px; padding: 2px 6px; margin-right: 4px; text-align: center;
+  font: 600 14px/1.2 system-ui, sans-serif; color: var(--hud-blue); border: 1px solid var(--hud-blue-dim); border-radius: 3px;
+}
+
+/* ---- terminals: larger small text (the screens are seen through the 3D view) ---- */
+.closeup.face-mode .ct-subtitle { font-size: 17px; }
+.closeup.face-mode .ct-pod-role { font-size: 16px; }
+.closeup.face-mode .ct-detail-role { font-size: 18px; }
+.closeup.face-mode .ct-detail-field-label, .closeup.face-mode .ct-detail-notes-label { font-size: 14px; }
+.closeup.face-mode .ct-detail-field-value { font-size: 18px; }
+.closeup.face-mode .ct-detail-notes-body { font-size: 19px; }
+.closeup.face-mode .ct-terminal-error { font-size: 16px; }
+.closeup.face-mode .ct-action { font-size: 17px; }
+.closeup.face-mode .lt-log-meta, .closeup.face-mode .lt-log-detail-meta { font-size: 15px; }
+.closeup.face-mode .lt-log-status { font-size: 13px; }
+.closeup.face-mode .lt-log-para { font-size: 20px; }
+.closeup.face-mode .lt-log-decoded { font-size: 18px !important; }
+.closeup.face-mode .lt-locked-msg { font-size: 18px; }
+.closeup.face-mode .lt-locked-hint { font-size: 17px; }
+.closeup.face-mode .lt-scan-text { font-size: 17px; }
+.closeup.face-mode .ut-prompt { font-size: 17px; }
+.closeup.face-mode .ut-prompt-hint { font-size: 16px; }
+.closeup.face-mode .ut-card-clearance { font-size: 15px; }
+.closeup.face-mode .ut-solved-sub { font-size: 18px; }
+.closeup.face-mode .st-spec-meta { font-size: 14px; }
+.closeup.face-mode .st-spec-status, .closeup.face-mode .st-status-label,
+.closeup.face-mode .st-status-badge, .closeup.face-mode .st-solved-badge { font-size: 13px; }
+.closeup.face-mode .st-para { font-size: 20px; }
+.closeup.face-mode .st-btn { font-size: 16px; }

@@ -44,7 +44,7 @@ old = {n: load(f'Science Lab {n}.png') for n in (1, 2, 3, 4)}
 LUT = {n: grade_lut(old[n], new[n]) for n in (1, 2, 3, 4)}
 PLATE = (60, 95, 1860, 937)
 for n in (1, 2, 3, 4):
-    save(f'lab_wall{n}', flatten(crop(new[n], *PLATE), 0.25, 0.5), normal_scale=0.5)
+    save(f'lab_wall{n}', A.extend_plate(flatten(crop(new[n], *PLATE), 0.25, 0.5)), normal_scale=0.5)
 save('lab_metal_tile', flatten(crop(new[1], 225, 420, 455, 650), 0.4, 0.9))
 
 PPM = 500
@@ -141,5 +141,45 @@ sp = cv2.imread(os.path.join(SRC, 'starlock_start_screen_space.jpg'))
 cv2.imwrite(os.path.join(UI, 'start_space.jpg'), cv2.resize(sp, (2560, 1440), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 88])
 logo = cv2.imread(os.path.join(SRC, 'starlock_logo_2.png'), cv2.IMREAD_UNCHANGED)
 print('logo', logo.shape)
+
+
+# ---------------------------------------------------------------- remastered art (Dec 2026)
+def load_white(name):
+    """RGB art on a white background → (BGR float, bbox in image px)."""
+    im = cv2.imread(os.path.join(SRC, name)).astype(np.float32) / 255
+    m = (im.min(axis=2) < 0.92).astype(np.uint8)
+    x, y, w, h = cv2.boundingRect(m)
+    c = im[y:y + h, x:x + w].copy()
+    c[c.min(axis=2) > 0.92] = 0.04                       # background showing past the chamfered corners
+    return c
+
+# footlockers: lid band from the closed art, body front + insides from the open art
+for k, wall in [('001', 2), ('002', 2), ('003', 4), ('004', 4)]:
+    cl, op = load_white(f'Cryo Room {wall} {k} closed.jpg'), load_white(f'Cryo Room {wall} {k} open.jpg')
+    lid_h = int(round(cl.shape[0] * 0.25)); body_h = cl.shape[0] - lid_h
+    hO, wO = op.shape[:2]
+    save(f'cryo_chest{k}_lid', cl[:lid_h])
+    save(f'cryo_chest{k}_body', op[hO - body_h:])            # front while open
+    save(f'cryo_chest{k}_bodyc', cl[lid_h:])                 # front while shut (003 shows its scrambled dials)
+    panel = cl[int(cl.shape[0] * 0.55):int(cl.shape[0] * 0.8), int(cl.shape[1] * 0.15):int(cl.shape[1] * 0.30)]
+    save(f'cryo_chest{k}_side', np.hstack([panel, panel[:, ::-1]]))
+    save(f'cryo_chest{k}_foam', op[int(hO * 0.05):int(hO * 0.39), int(wO * 0.19):int(wO * 0.85)])
+    inner = op[int(hO * 0.44):int(hO * 0.53), int(wO * 0.25):int(wO * 0.45)]
+    save(f'cryo_chest{k}_inner', np.hstack([inner, inner[:, ::-1]]))
+
+# screens: the remastered close-ups (already in the new look, so no grading)
+def closeup(name): return cv2.imread(os.path.join(SRC, name)).astype(np.float32) / 255
+save('cryo_terminal', crop(closeup('Cryo Room 1 Terminal Closeup.jpg'), 52, 55, 1885, 1015), scale=0.75)
+save('lab_upgrade_term', crop(closeup('Science Lab 2 Terminal.jpg'), 405, 35, 1515, 960), scale=0.6)
+save('lab_specimen_term', crop(closeup('Science Lab 3 Terminal.jpg'), 110, 80, 1756, 904), scale=0.6)
+save('lab_log_term', crop(closeup('Science Lab 4 Terminal.jpg'), 200, 16, 1746, 770), scale=0.6)
+cc = cv2.imread(os.path.join(SRC, 'Cryo Room 4 Chest Closeup.jpg'))
+cv2.imwrite(os.path.join(UI, 'closeup_chest_combo.jpg'), cv2.resize(cc, (1920, 1080), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 88])
+
+# the floor: one image for the whole 20 x 20 ft floor
+fl = cv2.imread(os.path.join(SRC, 'floor.jpg')).astype(np.float32) / 255
+A.EXPOSURE = 1.0
+save('floor', cv2.resize(fl, (2048, 2048), interpolation=cv2.INTER_AREA), normal_scale=0.5)
+A.EXPOSURE = 1.15
 
 print('BOXES =', boxes)
