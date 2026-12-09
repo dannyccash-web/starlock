@@ -124,13 +124,13 @@ const bay = {
     }
     addObstacleWorld(room, cx - 1.45, cx + 1.45, 1.85, 2.85);
     // umbilical power post
-    const post = new THREE.Group(); post.position.set(-1.9, 0, 1.6); g.add(post);
+    const post = new THREE.Group(); post.position.set(1.85, 0, 2.15); g.add(post);
     cyl(0.16, 0.2, 0.06, 0, 0.03, 0, K.dark, post);
     box(0.26, 1.0, 0.22, 0, 0.56, 0, K.steel, post);
     box(0.2, 0.12, 0.012, 0, 0.9, -0.116, K.screen, post);
     box(0.14, 0.16, 0.01, 0, 0.6, -0.116, K.hazard, post);
     cyl(0.17, 0.17, 0.12, 0, 0.75, 0.12, K.dark, post, { rx: Math.PI / 2 });
-    addObstacleWorld(room, cx - 2.05, cx - 1.75, 1.45, 1.75);
+    addObstacleWorld(room, cx + 1.7, cx + 2.0, 2.0, 2.3);
     // crates and chests thrown about by the decompression
     // crates wear the painted crates from the cargo racks (bay port wall)
     const pw = room.wallsByK[0];
@@ -149,7 +149,7 @@ const bay = {
     crate(0.95, 0.38, 0.5, 1.4, -2.45, 0.1, 0);
     crate(0.95, 0.4, 0.5, 1.45, -2.45, -0.05, 1).position.y = 0.38;
     crate(0.55, 0.28, 0.4, -0.4, -2.3, 0.5, 2);
-    crate(0.95, 0.38, 0.5, -2.2, -2.4, -0.25, 1);
+    crate(0.95, 0.38, 0.5, -1.0, -2.5, -0.25, 1);
     const tipped = crate(0.95, 0.38, 0.5, 2.25, 0.55, 1.1, 0, Math.PI / 2); tipped.position.y = 0.25;
     // Spares chest C-07 lying on its side
     const c07 = chest('003'); c07.rotation.set(0, 0.4, Math.PI / 2); c07.position.set(-1.55, 0.42, -0.6); g.add(c07);
@@ -256,14 +256,14 @@ const eng = {
   build(room) {
     const K = propMats(), g = room.group, [cx] = room.spec.centre;
     // tool cart knocked over, drawers spilling
-    const cart = new THREE.Group(); cart.position.set(0.9, 0, -1.7); cart.rotation.set(0, 0.35, Math.PI / 2); g.add(cart);
+    const cart = new THREE.Group(); cart.position.set(-0.6, 0, -2.2); cart.rotation.set(0, 0.35, Math.PI / 2); g.add(cart);
     cart.position.y = 0.3;
     box(0.6, 0.9, 0.45, 0, 0, 0, K.red, cart);
     for (const y of [-0.3, -0.05, 0.2]) box(0.54, 0.2, 0.02, 0, y, 0.235, K.steel, cart);
     const dr = box(0.5, 0.16, 0.4, 0, 0.2, 0.3, K.red, cart);
     dr.position.z = 0.42;
     for (const s of [-1, 1]) cyl(0.05, 0.05, 0.04, s * 0.22, -0.48, 0.15, K.dark, cart, { rz: Math.PI / 2 });
-    addObstacleWorld(room, cx + 0.35, cx + 1.45, -2.2, -1.2);
+    addObstacleWorld(room, cx - 1.15, cx - 0.05, -2.7, -1.7);
     // panel covers and cut cable on the deck
     for (const [x, z, r] of [[-0.6, 0.9, 0.4], [1.6, 0.8, -0.9], [-1.4, -1.2, 1.3]]) box(0.55, 0.015, 0.4, x, 0.008, z, K.steel, g, { ry: r });
     for (const [x, z] of [[0.2, 1.4], [-1.0, -0.4]]) {

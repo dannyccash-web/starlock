@@ -239,10 +239,7 @@ export function buildCryo(root, M) {
     plateWall(w, Pm, M, lights, { door: 'open' });
     panelsAt([-1.646, 1.646], Pm, w);
     plateDoor(Pm, w, { open: true });
-    jambs(w, M, GAP);
-    const slab = doorSlab(M, Pm, M.trimDark);
-    slab.group.position.z = -GAP / 2; w.add(slab.group);
-    bayDoor = { slab: slab.group, wall: w };
+    bayDoor = { wall: w };
     placeChest(w, 'cryo_chest003', -1.49, '003');
     placeChest(w, 'cryo_chest004', 1.50, '004');
     blockRect(w, -W / 2, -0.5, 0, 0.13); blockRect(w, 0.5, W / 2, 0, 0.13);

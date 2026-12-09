@@ -2,12 +2,11 @@
 // rest of the ship (ship_rooms.js), the sliding doors between them, click
 // volumes for every hotspot in js/scenes.js, and the walkable areas.
 import * as THREE from 'three';
-import { W, GAP, DOOR } from './kit.js';
+import { W, H, GAP, DOOR } from './kit.js';
 import { artMat } from './art.js';
 import { buildCryo } from './cryo.js';
 import { buildLab } from './lab.js';
-import { doorSlab, jambs } from './kit.js';
-import { buildShipRoom, wallDoorSlab } from './ship.js';
+import { buildShipRoom, finishWall } from './ship.js';
 import { SHIP_ROOMS } from './ship_rooms.js';
 
 export const LAB_X = W + GAP;                 // the lab sits beyond cryo wall 2 (the +x wall)
@@ -44,30 +43,27 @@ export function buildWorld(scene, M) {
     ship[spec.id] = r; roots[spec.id] = r.group;
   }
 
-  // ---- the cryo ↔ lab door (one slab inside the wall, painted on both sides) ----
-  const cw = built.cryo.walls[1];
-  jambs(cw, M, GAP);
-  const shared = doorSlab(M, artMat('cryo_wall2', { roughness: 0.58, metalness: 0.35 }), artMat('lab_wall4', { roughness: 0.58, metalness: 0.35 }));
-  shared.group.position.z = -GAP / 2; cw.add(shared.group);
-  scene.attach(shared.group);           // drawn whichever of the two rooms you can see
-
-  // ---- doors: each joins two rooms; a side is a hole in one room's wall ----
+  // ---- doorways: each joins two rooms through one hole of the same shape in
+  // both walls, closed by one sliding door. The door shows each room's own
+  // painted door on its side (so its painted label names the room beyond). ----
   if (!M.jamb) { M.jamb = M.trimDark.clone(); M.jamb.color = new THREE.Color(0x2c2f34); }
-  const DR = [DOOR.x0, 0, DOOR.x1, DOOR.y1];
-  const legacy = (room, wall, label, slab) => ({ room, wall, rect: DR, label, slab, legacy: true });
+  const plateMat = (n) => artMat(n, { roughness: 0.58, metalness: 0.35 });
+  const plateUV = (x, y) => [(x + W / 2) / W, y / H];
+  const legacy = (room, wall, tex, label) => ({ room, wall, label, mat: plateMat(tex), uv: plateUV, rect: [DOOR.x0, 0, DOOR.x1, DOOR.y1], legacy: true });
   const holeSide = (roomId, key) => {
     const h = ship[roomId].holes[key];
-    return { room: roomId, wall: h.wall.g, rect: h.m, label: h.label, hole: h, shipWall: h.wall };
+    return { room: roomId, wall: h.wall.g, label: h.label, mat: h.wall.mat, uv: (x, y) => h.wall.uvAt(x, y), rect: h.m, c: h.c, hole: h };
   };
   const pairs = [
-    [legacy('cryo', cw, 'Door — 02: Science Lab', shared.group), legacy('science_lab', built.science_lab.walls[2], 'Door — 03: Cryo Sleep', null)],
-    [legacy('science_lab', built.science_lab.walls[0], 'Door — 01: Bridge', built.science_lab.bridgeDoor.slab), holeSide('bridge', 'lab_bridge')],
-    [legacy('cryo', built.cryo.walls[3], 'Door — 04: Shuttle Bay', built.cryo.bayDoor.slab), holeSide('shuttle_bay', 'cryo_bay')],
+    [legacy('cryo', built.cryo.walls[1], 'cryo_wall2', 'Door — 02: Science Lab'), legacy('science_lab', built.science_lab.walls[2], 'lab_wall4', 'Door — 03: Cryo Sleep')],
+    [legacy('science_lab', built.science_lab.walls[0], 'lab_wall2', 'Door — 01: Bridge'), holeSide('bridge', 'lab_bridge')],
+    [legacy('cryo', built.cryo.walls[3], 'cryo_wall4', 'Door — 04: Shuttle Bay'), holeSide('shuttle_bay', 'cryo_bay')],
   ];
   const keys = {};
   for (const r of Object.values(ship)) for (const k of Object.keys(r.holes)) (keys[k] ||= []).push(r.id);
   for (const [k, ids] of Object.entries(keys)) if (ids.length === 2 && !['lab_bridge', 'cryo_bay'].includes(k)) pairs.push([holeSide(ids[0], k), holeSide(ids[1], k)]);
-  const doors = pairs.map(([a, b], i) => makeDoor(a, b, i, M));
+  const doors = pairs.map(([a, b], i) => makeDoor(scene, a, b, i, M));
+  for (const r of Object.values(ship)) for (const w of r.walls) finishWall(r, w);
 
   // ---- walkable areas (world xz): each room, and each doorway while its door is open ----
   const R = 0.26;
@@ -111,7 +107,7 @@ export function buildWorld(scene, M) {
   }
   for (const d of doors) for (const s of d.sides) {
     const [x0, y0, x1, y1] = s.rect;
-    addVolume(s.room, -1, s.wall, [{ id: `door_${d.id}_${s.room}`, label: s.label }], { box: [x0, x1, y0, y1, -0.02, 0.1], zoom: false, door: d }, {});
+    addVolume(s.room, -1, s.wall, [{ id: `door_${d.id}_${s.room}`, label: s.label }], { box: [x0, x1, y0, y1, -0.04, 0.1], zoom: false, door: d }, {});
   }
   const faces = { ...built.cryo.faces, ...built.science_lab.faces };
 
@@ -136,67 +132,81 @@ export function buildWorld(scene, M) {
 // The painter's perspective used by the original hotspot rectangles (see kit.js P)
 import { P as PP } from './kit.js';
 
-// Build one door from two sides. Each side has its own hole (and its own sliding
-// slab, unless one slab inside the wall serves both); behind each hole a dark
-// collar fills whatever isn't shared with the other side's hole, and the shared
-// opening is lined through the wall.
-function makeDoor(a, b, id, M) {
-  const sides = [a, b];
-  for (const s of sides) s.wall.updateWorldMatrix(true, false);
-  const corners = (s) => [[s.rect[0], s.rect[1]], [s.rect[2], s.rect[3]]].map(([x, y]) => s.wall.localToWorld(new THREE.Vector3(x, y, 0)));
-  // the other side's hole in A's coordinates
-  const bin = corners(b).map((v) => a.wall.worldToLocal(v.clone()));
-  const depth = -(bin[0].z + bin[1].z) / 2;
-  const inter = [Math.max(a.rect[0], Math.min(bin[0].x, bin[1].x)), Math.max(a.rect[1], b.rect[1]),
-    Math.min(a.rect[2], Math.max(bin[0].x, bin[1].x)), Math.min(a.rect[3], b.rect[3])];
-  const interIn = (s) => {
-    if (s === a) return inter;
-    const p = [[inter[0], inter[1]], [inter[2], inter[3]]].map(([x, y]) => s.wall.worldToLocal(a.wall.localToWorld(new THREE.Vector3(x, y, 0))));
-    return [Math.min(p[0].x, p[1].x), inter[1], Math.max(p[0].x, p[1].x), inter[3]];
-  };
-  const slabs = [];
-  for (const s of sides) {
-    let obj = s.slab;
-    if (obj === undefined || (obj === null && !s.legacy)) obj = wallDoorSlab(s.shipWall, s.hole, M);
-    if (obj) {
-      const cx = (s.rect[0] + s.rect[2]) / 2, w = s.rect[2] - s.rect[0];
-      const dir = s.legacy ? -1 : (cx < 0 ? 1 : -1);
-      // slides along its wall; the axis is kept in the slab's parent's space
-      obj.parent.updateWorldMatrix(true, false);
-      const axis = new THREE.Vector3(1, 0, 0).transformDirection(s.wall.matrixWorld)
-        .transformDirection(new THREE.Matrix4().copy(obj.parent.matrixWorld).invert()).multiplyScalar(dir * (w + 0.06));
-      slabs.push({ obj, base: obj.position.clone(), axis });
-    }
-    // collar: this side's hole minus the shared opening, just behind the wall
-    const [x0, y0, x1, y1] = s.rect, it = interIn(s);
-    if (it[0] - x0 > 0.01 || x1 - it[2] > 0.01 || it[1] - y0 > 0.01 || y1 - it[3] > 0.01) {
-      const sh = new THREE.Shape(); sh.moveTo(x0 - 0.05, Math.max(0.001, y0 - 0.05)); sh.lineTo(x1 + 0.05, Math.max(0.001, y0 - 0.05)); sh.lineTo(x1 + 0.05, y1 + 0.05); sh.lineTo(x0 - 0.05, y1 + 0.05); sh.closePath();
-      const hp = new THREE.Path(); hp.moveTo(it[0], it[1] + 0.0005); hp.lineTo(it[0], it[3]); hp.lineTo(it[2], it[3]); hp.lineTo(it[2], it[1] + 0.0005); hp.closePath();
-      sh.holes.push(hp);
-      const c = new THREE.Mesh(new THREE.ShapeGeometry(sh, 1).translate(0, 0, s.legacy ? -0.02 : -0.045), M.jamb);
-      c.receiveShadow = true; s.wall.add(c);
-    }
+// One doorway between two rooms. Its opening is where the two painted doors
+// overlap, from the floor up, and is cut the same in both walls (a door in an
+// original cryo/lab wall keeps that wall's doorway). One slab sits in the middle
+// of the wall between them and slides sideways into it; each face shows the
+// painted door of the room it faces.
+function makeDoor(scene, a, b, id, M) {
+  for (const s of [a, b]) s.wall.updateWorldMatrix(true, false);
+  const toA = (s, x, y) => a.wall.worldToLocal(s.wall.localToWorld(new THREE.Vector3(x, y, 0)));
+  const bx = [toA(b, b.rect[0], 0).x, toA(b, b.rect[2], 0).x];
+  const depth = -toA(b, 0, 0).z;
+  let open, c;
+  if (a.legacy || b.legacy) {                              // the cryo/lab doorway shape, centred on that wall's door
+    const L = a.legacy ? a : b, cx = L === a ? 0 : (toA(b, 0, 0).x);
+    open = [cx + DOOR.x0, 0, cx + DOOR.x1, DOOR.y1]; c = DOOR.c;
+  } else {
+    open = [Math.max(a.rect[0], Math.min(...bx)), 0, Math.min(a.rect[2], Math.max(...bx)), Math.min(a.rect[3], b.rect[3])];
+    c = Math.min(a.c, b.c, 0.12);
   }
-  // lining through the wall around the shared opening (the legacy cryo/lab doors have their own)
-  if (!(a.legacy && b.legacy) && !a.legacy) lining(a.wall, inter, depth, M);
-  else if (!(a.legacy && b.legacy)) lining(b.wall, interIn(b), depth, M);
+  // the same opening in each wall's own coordinates
+  const inLocal = (s) => {
+    if (s === a) return open;
+    const p = [open[0], open[2]].map((x) => s.wall.worldToLocal(a.wall.localToWorld(new THREE.Vector3(x, 0, 0))).x);
+    return [Math.min(...p), 0, Math.max(...p), open[3]];
+  };
+  for (const s of [a, b]) {
+    s.open = inLocal(s);
+    if (s.hole) { s.hole.final = s.open; s.hole.finalC = c; }
+  }
 
-  const mid = new THREE.Vector3((inter[0] + inter[2]) / 2, 0, -depth / 2);
-  const centre = a.wall.localToWorld(mid.clone());
+  // the slab: the opening plus a lip hidden in the wall, in A's coordinates
+  const lip = 0.04, t = 0.045, z = -depth / 2;
+  const [x0, , x1, y1] = open, sx0 = x0 - lip, sx1 = x1 + lip, sy1 = y1 + lip;
+  const face = (s, zf, flip) => {
+    const pts = [[sx0, 0.002], [sx1, 0.002], [sx1, sy1], [sx0, sy1]];
+    const pos = [], uv = [];
+    for (const [x, y] of pts) {
+      pos.push(x, y, zf);
+      const q = s === a ? new THREE.Vector3(x, y, 0) : toLocal(s, x, y);
+      uv.push(...s.uv(q.x, q.y));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, s.mat); m.castShadow = m.receiveShadow = true; return m;
+  };
+  const toLocal = (s, x, y) => s.wall.worldToLocal(a.wall.localToWorld(new THREE.Vector3(x, y, 0)));
+  const slab = new THREE.Group();
+  slab.add(face(a, z + t / 2, false), face(b, z - t / 2, true));
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(sx1 - sx0, sy1 - 0.002, t - 0.004).translate((sx0 + sx1) / 2, (sy1 + 0.002) / 2, z), M.trimDark);
+  edge.castShadow = true; slab.add(edge);
+  a.wall.add(slab); scene.attach(slab);                    // drawn whenever either room is
+  lining(a.wall, open, depth, M);
+
+  // slide toward the longer stretch of A's wall (the slab hides inside it)
+  const dir = (x0 + x1) / 2 < 0 ? 1 : -1;
+  const axis = new THREE.Vector3(1, 0, 0).transformDirection(a.wall.matrixWorld).multiplyScalar(dir * (sx1 - sx0 + 0.02));
+
+  const centre = a.wall.localToWorld(new THREE.Vector3((x0 + x1) / 2, 0, -depth / 2));
   const n = new THREE.Vector3(0, 0, -1).transformDirection(a.wall.matrixWorld);       // from room A into room B
-  const t = new THREE.Vector3(1, 0, 0).transformDirection(a.wall.matrixWorld);
-  const pa = a.wall.localToWorld(new THREE.Vector3(inter[0] + 0.15, 0, 0.55)), pb = a.wall.localToWorld(new THREE.Vector3(inter[2] - 0.15, 0, -depth - 0.55));
+  const tg = new THREE.Vector3(1, 0, 0).transformDirection(a.wall.matrixWorld);
+  const pa = a.wall.localToWorld(new THREE.Vector3(x0 + 0.13, 0, 0.6)), pb = a.wall.localToWorld(new THREE.Vector3(x1 - 0.13, 0, -depth - 0.6));
+  const sides = [a, b].map((s) => ({ room: s.room, wall: s.wall, label: s.label, rect: s.open }));
   return {
-    id, sides, slabs, open: 0, target: 0, rooms: [a.room, b.room], centre, normal: n, tangent: t, depth,
-    width: inter[2] - inter[0],
+    id, sides, slab: { obj: slab, base: slab.position.clone(), axis }, open: 0, target: 0, rooms: [a.room, b.room],
+    centre, normal: n, tangent: tg, depth, width: x1 - x0,
     pass: [Math.min(pa.x, pb.x), Math.max(pa.x, pb.x), Math.min(pa.z, pb.z), Math.max(pa.z, pb.z)],
   };
 }
 
-function lining(wall, [x0, y0, x1, y1], depth, M) {
-  const t = 0.02;
-  const add = (w, h, x, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), M.jamb); m.position.set(x, y, -depth / 2 + 0.002); m.receiveShadow = true; wall.add(m); };
-  add(t, y1 - y0, x0 - t / 2, (y0 + y1) / 2); add(t, y1 - y0, x1 + t / 2, (y0 + y1) / 2);
+// the doorway's lining through the wall, from A's face to B's
+function lining(wall, [x0, , x1, y1], depth, M) {
+  const t = 0.03;
+  const add = (w, h, x, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), M.jamb); m.position.set(x, y, -depth / 2); m.receiveShadow = true; wall.add(m); };
+  add(t, y1, x0 - t / 2, y1 / 2); add(t, y1, x1 + t / 2, y1 / 2);
   add(x1 - x0 + 2 * t, t, (x0 + x1) / 2, y1 + t / 2);
-  add(x1 - x0 + 2 * t, Math.max(0.004, y0), (x0 + x1) / 2, Math.max(0.002, y0 / 2));
+  add(x1 - x0, 0.006, (x0 + x1) / 2, 0.003);
 }

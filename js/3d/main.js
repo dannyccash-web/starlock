@@ -127,7 +127,7 @@ function place(room, wall) {
   player.x = o.x - fx * 0.6; player.z = o.z - fz * 0.6; player.yaw = yawOf(fx, fz);
   player.vTurn = player.vWalk = 0;
   endFocusImmediately();
-  for (const d of world.doors) { d.target = d.open = 0; for (const s of d.slabs) s.obj.position.copy(s.base); }
+  for (const d of world.doors) { d.target = d.open = 0; d.slab.obj.position.copy(d.slab.base); }
   setRoom(room);
   camera.position.set(player.x, EYE, player.z); camera.rotation.set(PITCH, player.yaw, 0);
 }
@@ -221,7 +221,7 @@ function updateDoors(dt) {
     if (d.open === d.target) continue;
     d.open = d.target > d.open ? Math.min(1, d.open + dt / 0.9) : Math.max(0, d.open - dt / 0.9);
     const e = d.open < 0.5 ? 2 * d.open * d.open : 1 - (-2 * d.open + 2) ** 2 / 2;
-    for (const s of d.slabs) s.obj.position.copy(s.base).addScaledVector(s.axis, e);
+    d.slab.obj.position.copy(d.slab.base).addScaledVector(d.slab.axis, e);
     moving = true;
   }
   if (moving) lightRooms();
@@ -313,27 +313,10 @@ function endFocusImmediately() {
   closeupEl.classList.remove('face-mode', 'flat-mode', 'shown');
 }
 
-// walk through an open door into the room on the other side
-function walkThroughDoor(d) {
-  if (view.mode === 'auto') return;
-  if (view.mode !== 'walk') endFocusImmediately();
-  const from = player.room, to = d.rooms[0] === from ? d.rooms[1] : d.rooms[0];
-  const s = d.rooms[0] === from ? 1 : -1, n = d.normal, c = d.centre, h = d.depth / 2;
-  const at = (k) => new THREE.Vector3(c.x + n.x * s * k, 0, c.z + n.z * s * k);
-  const pts = [new THREE.Vector3(player.x, 0, player.z), at(-h - 0.95), at(h + 0.4), at(h + 1.15)];
-  if (Math.hypot(pts[0].x - pts[1].x, pts[0].z - pts[1].z) < 0.2) pts.shift();
-  const path = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-  openDoor(d);
-  view.mode = 'auto'; hideHover();
-  tweenTo({ pos: null, yaw: yawOf(n.x * s, n.z * s), pitch: PITCH }, Math.max(1.6, path.getLength() / 1.3), () => {
-    player.yaw = camera.rotation.y; view.mode = 'walk'; keys.clear(); player.vTurn = player.vWalk = 0;
-    setRoom(to); Engine._triggerSave();
-  }, path);
-}
-// gotoRoom (scenes.js): through the door that joins this room to that one
+// gotoRoom (scenes.js): open the door that joins this room to that one; you walk through yourself
 function walkThrough(room) {
   const d = world.doors.find((q) => q.rooms.includes(room) && q.rooms.includes(player.room));
-  if (d) walkThroughDoor(d);
+  if (d) openDoor(d);
 }
 
 // ---------- close-ups ----------
@@ -392,6 +375,7 @@ function pick() {
   for (const h of ray.intersectObjects(world.volumes, false)) {
     const v = h.object.userData.volume;
     if (v.room !== player.room || !activeHotspot(v)) continue;
+    if (v.cfg.door && v.cfg.door.target === 1) continue;      // an open doorway is just a way through
     best = h; break;
   }
   if (!best) return null;
@@ -435,10 +419,9 @@ function activate(mesh) {
   const vol = mesh.userData.volume, hs = activeHotspot(vol);
   if (!hs) return;
   const key = 'vol:' + world.volumes.indexOf(mesh);
-  if (vol.cfg.door) {                               // doors: the first click opens, the next walks through
+  if (vol.cfg.door) {                               // doors: a click slides the door open; you walk through yourself
     if (view.mode === 'focused') exitZoom();
-    const d = vol.cfg.door;
-    if (d.target === 0) openDoor(d); else walkThroughDoor(d);
+    openDoor(vol.cfg.door);
     return;
   }
   if (vol.cfg.zoom === false) { Engine.runHotspot(hs); return; }
@@ -510,4 +493,4 @@ window.__starlock = {
     });
   },
   clickHotspot(id) { const m = world.volumes.find((v) => v.userData.volume.list.some((h) => h.id === id)); if (m) activate(m); return !!m; },
-  scene, camera, player, renderer, world, view, keys, zoomTo, exitZoom, focusPose, walkThrough, walkThroughDoor, openDoor, place, ROOMS, LAB_X };
+  scene, camera, player, renderer, world, view, keys, zoomTo, exitZoom, focusPose, walkThrough, openDoor, place, ROOMS, LAB_X };

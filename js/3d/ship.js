@@ -190,10 +190,10 @@ export class Wall {
   toWorld(x, z) { return new THREE.Vector3(x, 0, z).applyMatrix4(this.g.matrixWorld); }
 }
 
-function holePath([x0, y0, x1, y1], c = 0) {
+function holePath([x0, y0, x1, y1], c = 0) {      // a doorway: chamfered at the top corners only
   const p = new THREE.Path();
-  p.moveTo(x0 + c, y0); p.lineTo(x1 - c, y0); p.lineTo(x1, y0 + c); p.lineTo(x1, y1 - c);
-  p.lineTo(x1 - c, y1); p.lineTo(x0 + c, y1); p.lineTo(x0, y1 - c); p.lineTo(x0, y0 + c); p.closePath();
+  p.moveTo(x0, y0); p.lineTo(x1, y0); p.lineTo(x1, y1 - c);
+  p.lineTo(x1 - c, y1); p.lineTo(x0 + c, y1); p.lineTo(x0, y1 - c); p.closePath();
   return p;
 }
 export function chamferShape([x0, y0, x1, y1], c = 0) {
@@ -256,17 +256,12 @@ function buildWallContents(room, w, ws, M) {
     if (h.door) room.holes[h.door] = hole;
     return hole;
   });
-  w.plane(holes);
+  w.pending = { holes, ws };
   const soup = new Soup();
   const block = (r, zmin = 0.15) => { if (r && r.zmax >= zmin) addObstacle(room, w, r.x0, r.x1, 0, r.zmax); };
 
-  // crown and skirting along the whole wall, broken by doorways
-  const L = w.len, gaps = holes.filter((h) => h.m[1] < 0.3).map((h) => [h.m[0] - 0.02, h.m[2] + 0.02]).sort((a, b) => a[0] - b[0]);
-  const runs = []; let x = -L / 2;
-  for (const [a, b] of gaps) { if (a > x) runs.push([x, a]); x = Math.max(x, b); }
-  if (x < L / 2) runs.push([x, L / 2]);
+  const L = w.len;
   w.profile(w.px(-L / 2), w.px(L / 2), [[135, 0], [135, 0.05], [95, 0.05]], soup);
-  if (ws.skirt !== false) for (const [a, b] of runs) w.profile(w.px(a), w.px(b), [[937, 0.045], [895, 0.045], [895, 0]], soup);
   if (ws.pil) for (const [a, b] of [[603, 680], [1240, 1317]]) w.profile(a, b, [[937, 0.07], [135, 0.07], [135, 0]], soup);
 
   for (const p of ws.props || []) {
@@ -294,8 +289,25 @@ function buildWallContents(room, w, ws, M) {
     s.shadow.camera.near = 0.05; s.shadow.camera.far = 7;
     w.g.add(s, s.target); room.lights.push(s);
   }
-  // keep the player off the wall
-  addObstacle(room, w, -L / 2, L / 2, 0, 0.12);
+}
+
+// Once every doorway is settled (world.js gives each hole its final shape, the
+// same in both walls it joins): the wall itself with the doorways cut out, the
+// skirting broken by them, and a keep-off strip along the wall that leaves them clear.
+export function finishWall(room, w) {
+  const { holes, ws } = w.pending, L = w.len;
+  const final = holes.map((h) => ({ m: h.final || h.m, c: h.finalC ?? h.c }));
+  w.plane(final);
+  const gaps = final.map((h) => [h.m[0], h.m[2]]).sort((a, b) => a[0] - b[0]);
+  const runs = []; let x = -L / 2;
+  for (const [a, b] of gaps) { if (a > x) runs.push([x, a]); x = Math.max(x, b); }
+  if (x < L / 2) runs.push([x, L / 2]);
+  if (ws.skirt !== false) {
+    const soup = new Soup();
+    for (const [a, b] of runs) if (b - a > 0.02) w.profile(w.px(a), w.px(b), [[937, 0.045], [895, 0.045], [895, 0]], soup);
+    soup.mesh(w.mats(), w.g);
+  }
+  for (const [a, b] of runs) if (b - a > 0.02) addObstacle(room, w, a, b, 0, 0.12);
 }
 
 export function addObstacle(room, w, x0, x1, z0, z1) {
@@ -304,20 +316,6 @@ export function addObstacle(room, w, x0, x1, z0, z1) {
     minZ: Math.min(...pts.map((p) => p.z)), maxZ: Math.max(...pts.map((p) => p.z)), room: room.id });
 }
 export function addObstacleWorld(room, x0, x1, z0, z1) { room.obstacles.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, room: room.id }); }
-
-// ---------------------------------------------------------------- door slabs for the new walls
-// A sliding slab just behind the wall, its face showing the painted door.
-export function wallDoorSlab(w, hole, M) {
-  const [x0, y0, x1, y1] = hole.m, t = 0.026;
-  const s = chamferShape([x0, y0, x1, y1], hole.c);
-  const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 1 }).translate(0, 0, -0.008 - t);
-  const p = g.attributes.position, uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) { const [u, v] = w.uvAt(p.getX(i), p.getY(i)); uv[i * 2] = u; uv[i * 2 + 1] = v; }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  const m = new THREE.Mesh(g, [w.mat, M.trimDark]); m.castShadow = m.receiveShadow = true;
-  const grp = new THREE.Group(); grp.add(m); w.g.add(grp);
-  return grp;
-}
 
 // ---------------------------------------------------------------- freestanding props
 const mat = (o) => new THREE.MeshStandardMaterial(o);

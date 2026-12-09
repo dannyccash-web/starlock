@@ -63,11 +63,7 @@ export function buildLab(root, M) {
     panelsAt([-1.646, 1.646], Pm, w, T);
     plateDoor(Pm, w, { open: true, tile: T });
     bridgeReader = reader(w, Pm, M);
-    // the bridge door slides into the wall (the bridge is built in ship_rooms.js)
-    jambs(w, M, GAP);
-    const slab = doorSlab(M, Pm, M.trimDark);
-    slab.group.position.z = -GAP / 2; w.add(slab.group);
-    bridgeDoor = { slab: slab.group, wall: w };
+    bridgeDoor = { wall: w };            // its sliding door is built in world.js
 
     // coat stand with the lab coat (cut out of the overlay, given volume)
     const pc = P(0.575), cb = [230, 331, 513, 1008];
