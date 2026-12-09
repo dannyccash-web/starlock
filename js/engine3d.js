@@ -226,7 +226,7 @@ const Engine = (() => {
   /* ---------- Room / position ---------- */
   function startRoom(roomId) {
     state.currentRoom = roomId;
-    state.currentWall = STARLOCK_DATA.ROOMS[roomId].startWall || 0;
+    state.currentWall = STARLOCK_DATA.ROOMS[roomId]?.startWall || 0;   // rooms built only in 3D have no scenes.js entry
     withView((v) => { v.place(roomId, state.currentWall); v.sync(); });
   }
   function _renderWall() {              // used by SaveManager.restore after overriding currentWall

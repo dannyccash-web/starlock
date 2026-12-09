@@ -63,14 +63,11 @@ export function buildLab(root, M) {
     panelsAt([-1.646, 1.646], Pm, w, T);
     plateDoor(Pm, w, { open: true, tile: T });
     bridgeReader = reader(w, Pm, M);
-    // the bridge door slides into the wall; beyond it, a dark corridor (the bridge is not built yet)
+    // the bridge door slides into the wall (the bridge is built in ship_rooms.js)
     jambs(w, M, GAP);
     const slab = doorSlab(M, Pm, M.trimDark);
     slab.group.position.z = -GAP / 2; w.add(slab.group);
-    const stub = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.3, 2.2), new THREE.MeshStandardMaterial({ color: 0x0d0f12, roughness: 0.8, metalness: 0.3, side: THREE.BackSide }));
-    stub.position.set(0, 1.15, -GAP - 1.1); w.add(stub);
-    const red = new THREE.PointLight(0xff3020, 0.8, 3, 2); red.position.set(0, 2.0, -GAP - 1.6); w.add(red);
-    bridgeDoor = { slab: slab.group, wall: w, flag: 'bridge_door_unlocked', open: 0, dead: true };
+    bridgeDoor = { slab: slab.group, wall: w };
 
     // coat stand with the lab coat (cut out of the overlay, given volume)
     const pc = P(0.575), cb = [230, 331, 513, 1008];

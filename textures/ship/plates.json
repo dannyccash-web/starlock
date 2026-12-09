@@ -1,0 +1,170 @@
+{
+ "bridge_fwd": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "bridge_facet_p": {
+  "pw": 680.0,
+  "ext": false
+ },
+ "bridge_facet_s": {
+  "pw": 680.0,
+  "ext": false
+ },
+ "bridge_stbd": {
+  "pw": 1920.0,
+  "ext": false
+ },
+ "bridge_aft": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "bridge_port": {
+  "pw": 1920.0,
+  "ext": false
+ },
+ "bay_aft": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "bay_port": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "bay_fwd": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "bay_stbd": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "eng_aft": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "eng_port": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "eng_fwd": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "eng_stbd": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "pp_fore": {
+  "pw": 1200.0,
+  "ext": false
+ },
+ "pp_out_fore": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "pp_out_aft": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "pp_aft": {
+  "pw": 1200.0,
+  "ext": false
+ },
+ "pp_in_fore": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "pp_in_aft": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "sp_fore": {
+  "pw": 1200.0,
+  "ext": false
+ },
+ "sp_out_fore": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "sp_out_aft": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "sp_aft": {
+  "pw": 1200.0,
+  "ext": false
+ },
+ "sp_in_fore": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "sp_in_aft": {
+  "pw": 1920.0,
+  "ext": true
+ },
+ "cab1_a": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab1_b": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab1_c": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab1_d": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab2_a": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab2_b": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab2_c": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab2_d": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab3_a": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab3_b": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab3_c": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab3_d": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab4_a": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab4_b": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab4_c": {
+  "pw": 1440.0,
+  "ext": false
+ },
+ "cab4_d": {
+  "pw": 1440.0,
+  "ext": false
+ }
+}

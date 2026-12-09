@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeMaterials } from './materials.js';
 import { setAnisotropy } from './art.js';
-import { W, GAP, DOOR } from './kit.js';
+import { W } from './kit.js';
 import { buildWorld, ROOMS, LAB_X } from './world.js';
+import { setShipAnisotropy, loadRoomTextures, unloadRoomTextures } from './ship.js';
 
 const STAGE_W = 1920, STAGE_H = 1080;
 const $ = (id) => document.getElementById(id);
@@ -30,7 +31,7 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.35;
 scene.add(new THREE.HemisphereLight(0xc3ccd6, 0x2a2a2a, 0.55));
 
-const camera = new THREE.PerspectiveCamera(55, STAGE_W / STAGE_H, 0.04, 40);
+const camera = new THREE.PerspectiveCamera(55, STAGE_W / STAGE_H, 0.04, 160);
 camera.rotation.order = 'YXZ';
 { const hfov = THREE.MathUtils.degToRad(86); camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hfov / 2) / camera.aspect)); camera.updateProjectionMatrix(); }
 
@@ -43,8 +44,25 @@ addEventListener('resize', fitPixels); fitPixels();
 
 // ---------- the ship ----------
 setAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+setShipAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
 const M = makeMaterials(renderer);
 const world = buildWorld(scene, M);
+
+// stars outside the bridge windows (the ship drifts, so they turn slowly)
+const stars = (() => {
+  const n = 2600, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = 90 + Math.random() * 30, q = Math.sqrt(1 - u * u);
+    pos.set([Math.cos(a) * q * r, u * r, Math.sin(a) * q * r], i * 3);
+    const b = 0.35 + Math.random() ** 3 * 0.65, h = Math.random();
+    col.set([b * (h > 0.85 ? 1 : 0.85 + h * 0.15), b * 0.92, b * (h < 0.15 ? 1 : 0.9 + h * 0.1)], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
+  p.position.copy(ROOMS.bridge.origin); p.frustumCulled = false; p.renderOrder = -1;
+  scene.add(p); return p;
+})();
 const has = (f) => Engine.hasFlag(f);
 
 // Each shadow-casting light takes a texture unit in every lit material (as well
@@ -54,8 +72,31 @@ const MAX_SHADOWS = THREE.MathUtils.clamp(renderer.capabilities.maxTextures - 8,
 const ORDER = [1, 4, 7, 10, 6, 8, 0, 2, 3, 5, 9, 11];
 function shadowsFor(room) {
   for (const id in world.lights) world.lights[id].forEach((l) => { l.castShadow = false; });
-  ORDER.slice(0, MAX_SHADOWS).forEach((i) => { const l = world.lights[room][i]; if (l) l.castShadow = true; });
+  const list = world.lights[room] || [];
+  const order = list.length === 12 ? ORDER : list.map((_, i) => i);
+  order.slice(0, MAX_SHADOWS).forEach((i) => { const l = list[i]; if (l) l.castShadow = true; });
   renderer.shadowMap.needsUpdate = true;
+}
+// Only the room you're in and the rooms next to it are drawn. Their wall lights
+// come on when you're in them, or look in through an open door.
+function lightRooms() {
+  const lit = new Set([player.room]);
+  for (const d of world.doors) if (d.open > 0.02 && d.rooms.includes(player.room)) d.rooms.forEach((r) => lit.add(r));
+  const key = [...lit].sort().join();
+  if (key === view.litKey) return;
+  view.litKey = key;
+  for (const [id, list] of Object.entries(world.lights)) for (const l of list) l.visible = lit.has(id);
+  renderer.shadowMap.needsUpdate = true;
+}
+function showRooms(room) {
+  const near = new Set([room, ...world.neighbours[room]]);
+  for (const [id, g] of Object.entries(world.roots)) g.visible = near.has(id);
+  // textures: this room and its neighbours; let go of rooms two doors or more away
+  const keep = new Set(near);
+  for (const r of near) for (const n of world.neighbours[r]) keep.add(n);
+  for (const id in ROOMS) { if (near.has(id)) loadRoomTextures(id); else if (!keep.has(id)) unloadRoomTextures(id); }
+  stars.visible = near.has('bridge');
+  view.litKey = null; lightRooms();
 }
 
 let loaded = false;
@@ -68,7 +109,12 @@ const keys = new Set();
 const view = { mode: 'walk', tween: null, focus: null, walkPose: null, faceId: null };
 const pose = () => ({ pos: camera.position.clone(), yaw: camera.rotation.y, pitch: camera.rotation.x });
 
-function roomAt(x) { return x > W / 2 + GAP / 2 ? 'science_lab' : 'cryo'; }
+function roomAt(x, z, prev = player.room) {
+  const inside = (id, m = 0) => { const b = ROOMS[id].bounds; return x > b[0] - m && x < b[1] + m && z > b[2] - m && z < b[3] + m; };
+  if (prev && inside(prev)) return prev;
+  for (const id in ROOMS) if (inside(id)) return id;
+  return prev;
+}
 function facingOf(room, wall) {
   const r = ROOMS[room], k = r.kOfWall(wall);
   const d = [[0, -1], [1, 0], [0, 1], [-1, 0]][k], c = Math.cos(r.rot), s = Math.sin(r.rot);
@@ -81,7 +127,8 @@ function place(room, wall) {
   player.x = o.x - fx * 0.6; player.z = o.z - fz * 0.6; player.yaw = yawOf(fx, fz);
   player.vTurn = player.vWalk = 0;
   endFocusImmediately();
-  setRoom(roomAt(player.x));
+  for (const d of world.doors) { d.target = d.open = 0; for (const s of d.slabs) s.obj.position.copy(s.base); }
+  setRoom(room);
   camera.position.set(player.x, EYE, player.z); camera.rotation.set(PITCH, player.yaw, 0);
 }
 function setRoom(room) {
@@ -89,6 +136,7 @@ function setRoom(room) {
   const changed = view.shadowRoom !== undefined;
   player.room = room; view.shadowRoom = room;
   Engine._state.currentRoom = room;
+  showRooms(room);
   shadowsFor(room);
   if (changed && gameScreen.classList.contains('active')) Engine._triggerSave();
 }
@@ -100,10 +148,9 @@ function currentWall() {
 }
 
 // ---------- collision: rooms, the doorway while open, furniture ----------
-const SHARED = world.doors[0];
 function collide(nx, nz) {
-  const areas = [world.rects.cryo, world.rects.science_lab];
-  if (SHARED.open > 0.85) areas.push(world.passage);
+  const areas = Object.values(world.rects);
+  for (const d of world.doors) if (d.open > 0.85) areas.push(d.pass);
   let best = null, bd = Infinity;
   for (const [x0, x1, z0, z1] of areas) {
     const cx = THREE.MathUtils.clamp(nx, x0, x1), cz = THREE.MathUtils.clamp(nz, z0, z1);
@@ -113,6 +160,7 @@ function collide(nx, nz) {
   [nx, nz] = best;
   const R = 0.26;
   for (const o of world.obstacles) {
+    if (o.room && o.room !== player.room) continue;
     if (o.r !== undefined) {
       const dx = nx - o.x, dz = nz - o.z, d = Math.hypot(dx, dz), min = o.r + R;
       if (d < min && d > 1e-5) { nx = o.x + dx / d * min; nz = o.z + dz / d * min; }
@@ -136,31 +184,47 @@ function updateWalk(dt) {
   player.yaw += player.vTurn * dt;
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   let nx = player.x + fx * player.vWalk * dt, nz = player.z + fz * player.vWalk * dt;
-  // walking at the open doorway: ease into line with it so you don't snag on the frame
-  if (SHARED.open > 0.3 && player.vWalk > 0.05 && Math.abs(nx - SHARED.centre.x) < 1.3 && Math.abs(nz) < 0.9 && Math.abs(fx) > 0.6
-      && Math.sign(fx) === Math.sign(SHARED.centre.x - nx || fx)) nz += (0 - nz) * Math.min(1, dt * 4);
+  // walking at an open doorway: ease into line with it so you don't snag on the frame
+  for (const d of world.doors) {
+    if (d.open < 0.3 || player.vWalk < 0.05) continue;
+    const rx = nx - d.centre.x, rz = nz - d.centre.z;
+    const along = rx * d.normal.x + rz * d.normal.z, side = rx * d.tangent.x + rz * d.tangent.z;
+    const facing = fx * d.normal.x + fz * d.normal.z;
+    if (Math.abs(along) < 1.3 && Math.abs(side) < 0.9 && Math.abs(facing) > 0.6 && Math.sign(facing) === -Math.sign(along || -facing)) {
+      const k = Math.min(1, dt * 4) * side; nx -= d.tangent.x * k; nz -= d.tangent.z * k;
+    }
+  }
   [player.x, player.z] = collide(nx, nz);
-  setRoom(roomAt(player.x));
+  setRoom(roomAt(player.x, player.z));
   const bob = Math.sin(performance.now() / 160) * 0.006 * Math.min(1, Math.abs(player.vWalk));
   camera.position.set(player.x, EYE + bob, player.z);
   camera.rotation.set(PITCH, player.yaw, 0);
   return Math.abs(player.vTurn) > 0.01 || Math.abs(player.vWalk) > 0.01;
 }
 
-// ---------- doors: slide open as you approach once unlocked ----------
+// ---------- doors: a click opens one; it closes again once you've walked on ----------
 let lastDoorSfx = -1e9;
+function openDoor(d) {
+  if (d.target === 1) return;
+  d.target = 1; d.openedFrom = player.room;
+  if (performance.now() - lastDoorSfx > 600) { GameAudio.playDoorOpen(); lastDoorSfx = performance.now(); }
+}
+function inPass(d) { const [x0, x1, z0, z1] = d.pass; return player.x > x0 - 0.1 && player.x < x1 + 0.1 && player.z > z0 - 0.1 && player.z < z1 + 0.1; }
 function updateDoors(dt) {
   let moving = false;
   for (const d of world.doors) {
-    const near = Math.hypot(camera.position.x - d.centre.x, camera.position.z - d.centre.z) < 1.7;
-    const target = d.unlocked && near ? 1 : 0;
-    if (d.open === target) continue;
-    if (target === 1 && d.open === 0 && performance.now() - lastDoorSfx > 1500) { GameAudio.playDoorOpen(); lastDoorSfx = performance.now(); }
-    d.open = target > d.open ? Math.min(1, d.open + dt / 0.9) : Math.max(0, d.open - dt / 0.9);
+    // close behind you once you're through (or once you've walked well away from it)
+    if (d.target === 1 && view.mode !== 'auto' && !inPass(d)) {
+      const dist = Math.hypot(camera.position.x - d.centre.x, camera.position.z - d.centre.z);
+      if ((player.room !== d.openedFrom && d.rooms.includes(player.room) && dist > 1.2) || dist > 5.5) d.target = 0;
+    }
+    if (d.open === d.target) continue;
+    d.open = d.target > d.open ? Math.min(1, d.open + dt / 0.9) : Math.max(0, d.open - dt / 0.9);
     const e = d.open < 0.5 ? 2 * d.open * d.open : 1 - (-2 * d.open + 2) ** 2 / 2;
-    d.slab.position.x = -e * (DOOR.x1 - DOOR.x0 + 0.06);
+    for (const s of d.slabs) s.obj.position.copy(s.base).addScaledVector(s.axis, e);
     moving = true;
   }
+  if (moving) lightRooms();
   return moving;
 }
 
@@ -177,7 +241,7 @@ function updateTween(dt) {
   const e = tw.path ? tw.t : ease(tw.t);
   if (tw.path) {
     const p = tw.path.getPointAt(ease(tw.t)); camera.position.set(p.x, EYE, p.z);
-    player.x = p.x; player.z = p.z; setRoom(roomAt(p.x));
+    player.x = p.x; player.z = p.z; setRoom(roomAt(p.x, p.z));
   } else camera.position.lerpVectors(tw.from.pos, tw.to.pos, e);
   const ye = tw.path ? Math.min(1, ease(tw.t) * 1.6) : e;
   camera.rotation.set(THREE.MathUtils.lerp(tw.from.pitch, tw.to.pitch, e), THREE.MathUtils.lerp(tw.from.yaw, tw.to.yaw, ye), 0);
@@ -210,13 +274,13 @@ function focusPose(rect0, obj, { face = false, pitch = null, view = null } = {})
   const d = Math.max(w / (2 * th * fill), h / (2 * tv * (face ? 0.86 : fill)));
   let p = pitch !== null ? pitch : face ? 0 : rect.cy < 0.75 ? -40 : rect.cy < 1.1 ? -22 : 0;
   p = THREE.MathUtils.degToRad(p);
-  const o = ROOMS[roomAt(c.x - n0.x * 0.01)].origin, lim = W / 2 - 0.12;
+  const b = ROOMS[roomAt(c.x + n0.x * 0.05, c.z + n0.z * 0.05)].bounds;
   let best = null;
   // straight on if possible, otherwise swing round a little to keep out of the furniture
   for (const a of face ? [0] : [0, 20, -20, 35, -35, 50, -50]) {
     const n = n0.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(a));
     const pos = c.clone().addScaledVector(n, d * Math.cos(p)).add(new THREE.Vector3(0, -d * Math.sin(p), 0));
-    pos.x = THREE.MathUtils.clamp(pos.x, o.x - lim, o.x + lim); pos.z = THREE.MathUtils.clamp(pos.z, o.z - lim, o.z + lim);
+    pos.x = THREE.MathUtils.clamp(pos.x, b[0] + 0.12, b[1] - 0.12); pos.z = THREE.MathUtils.clamp(pos.z, b[2] + 0.12, b[3] - 0.12);
     pos.y = THREE.MathUtils.clamp(pos.y, 0.35, 2.3);
     const look = c.clone().sub(pos);
     const cand = { pos, yaw: Math.atan2(-look.x, -look.z), pitch: Math.atan2(look.y, Math.hypot(look.x, look.z)) };
@@ -249,21 +313,27 @@ function endFocusImmediately() {
   closeupEl.classList.remove('face-mode', 'flat-mode', 'shown');
 }
 
-// gotoRoom: walk through the doorway into the other room, facing its startWall
-function walkThrough(room, wall) {
+// walk through an open door into the room on the other side
+function walkThroughDoor(d) {
   if (view.mode === 'auto') return;
   if (view.mode !== 'walk') endFocusImmediately();
-  const d = SHARED, toLab = room === 'science_lab', s = toLab ? 1 : -1;
-  const pts = [new THREE.Vector3(player.x, 0, player.z), new THREE.Vector3(d.centre.x - s * 0.95, 0, 0),
-    new THREE.Vector3(d.centre.x + s * 0.4, 0, 0), new THREE.Vector3(d.centre.x + s * 1.15, 0, 0)];
+  const from = player.room, to = d.rooms[0] === from ? d.rooms[1] : d.rooms[0];
+  const s = d.rooms[0] === from ? 1 : -1, n = d.normal, c = d.centre, h = d.depth / 2;
+  const at = (k) => new THREE.Vector3(c.x + n.x * s * k, 0, c.z + n.z * s * k);
+  const pts = [new THREE.Vector3(player.x, 0, player.z), at(-h - 0.95), at(h + 0.4), at(h + 1.15)];
   if (Math.hypot(pts[0].x - pts[1].x, pts[0].z - pts[1].z) < 0.2) pts.shift();
   const path = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-  const [fx, fz] = facingOf(room, wall);
+  openDoor(d);
   view.mode = 'auto'; hideHover();
-  tweenTo({ pos: null, yaw: yawOf(fx, fz), pitch: PITCH }, Math.max(1.6, path.getLength() / 1.3), () => {
+  tweenTo({ pos: null, yaw: yawOf(n.x * s, n.z * s), pitch: PITCH }, Math.max(1.6, path.getLength() / 1.3), () => {
     player.yaw = camera.rotation.y; view.mode = 'walk'; keys.clear(); player.vTurn = player.vWalk = 0;
-    setRoom(room); Engine._triggerSave();
+    setRoom(to); Engine._triggerSave();
   }, path);
+}
+// gotoRoom (scenes.js): through the door that joins this room to that one
+function walkThrough(room) {
+  const d = world.doors.find((q) => q.rooms.includes(room) && q.rooms.includes(player.room));
+  if (d) walkThroughDoor(d);
 }
 
 // ---------- close-ups ----------
@@ -365,6 +435,12 @@ function activate(mesh) {
   const vol = mesh.userData.volume, hs = activeHotspot(vol);
   if (!hs) return;
   const key = 'vol:' + world.volumes.indexOf(mesh);
+  if (vol.cfg.door) {                               // doors: the first click opens, the next walks through
+    if (view.mode === 'focused') exitZoom();
+    const d = vol.cfg.door;
+    if (d.target === 0) openDoor(d); else walkThroughDoor(d);
+    return;
+  }
   if (vol.cfg.zoom === false) { Engine.runHotspot(hs); return; }
   if (vol.face) {                                   // screens: zoom straight onto the screen
     const fk = 'face:' + vol.face;
@@ -434,4 +510,4 @@ window.__starlock = {
     });
   },
   clickHotspot(id) { const m = world.volumes.find((v) => v.userData.volume.list.some((h) => h.id === id)); if (m) activate(m); return !!m; },
-  scene, camera, player, renderer, world, view, keys, zoomTo, exitZoom, focusPose, walkThrough, place, LAB_X };
+  scene, camera, player, renderer, world, view, keys, zoomTo, exitZoom, focusPose, walkThrough, walkThroughDoor, openDoor, place, ROOMS, LAB_X };

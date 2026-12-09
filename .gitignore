@@ -30,3 +30,7 @@ __pycache__/
 *.ai
 *.xcf
 *.sketch
+
+# Wall masters (large source art; textures/ship is built from them)
+Images/*.zip
+Images/Starlock_Room_Walls_Masters/

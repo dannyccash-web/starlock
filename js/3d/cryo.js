@@ -6,7 +6,7 @@
 // js/scenes.js; HS below only says where each hotspot's click volume is.
 import * as THREE from 'three';
 import { artMat, aBox, aCyl, aCard, aInflated, boxUV, planarUV } from './art.js';
-import { W, H, X, Y, WALL, BAYS, wallGroup, tiled, plateWall, panelsAt, platePanel, plateDoor, floorAndCeiling, reader } from './kit.js';
+import { W, H, X, Y, WALL, BAYS, GAP, wallGroup, tiled, plateWall, panelsAt, platePanel, plateDoor, floorAndCeiling, reader, jambs, doorSlab } from './kit.js';
 
 // ---------------------------------------------------------------- objects
 function locker(cropName, M, { w = 0.70, h = 2.18, d = 0.44 } = {}) {
@@ -231,16 +231,21 @@ export function buildCryo(root, M) {
     blockRect(w, 2.1, 2.44, 0, 0.3);
   }
 
-  // ---------------- WALL 4 — Shuttle Bay door (sealed) ----------------
+  // ---------------- WALL 4 — Shuttle Bay door ----------------
+  let bayDoor;
   {
     const w = wallGroup(3, root); walls.push(w);
     const Pm = artMat('cryo_wall4', { roughness: 0.58, metalness: 0.35 });
-    plateWall(w, Pm, M, lights, { door: 'sealed' });
+    plateWall(w, Pm, M, lights, { door: 'open' });
     panelsAt([-1.646, 1.646], Pm, w);
-    plateDoor(Pm, w);
+    plateDoor(Pm, w, { open: true });
+    jambs(w, M, GAP);
+    const slab = doorSlab(M, Pm, M.trimDark);
+    slab.group.position.z = -GAP / 2; w.add(slab.group);
+    bayDoor = { slab: slab.group, wall: w };
     placeChest(w, 'cryo_chest003', -1.49, '003');
     placeChest(w, 'cryo_chest004', 1.50, '004');
-    blockRect(w, -W / 2, W / 2, 0, 0.13);
+    blockRect(w, -W / 2, -0.5, 0, 0.13); blockRect(w, 0.5, W / 2, 0, 0.13);
   }
 
   const wireA = wirebox.material, wireB = artMat('cryo_wirebox_b', { roughness: 0.5, metalness: 0.45 });
@@ -282,5 +287,5 @@ export function buildCryo(root, M) {
     extra.push({ wall, cfg: { box: [x - 0.38, x + 0.38, 0.02, 0.34, 0.16, 0.56], pitch: -80, delay: 500, view: { cy: 0.05, z: 0.355, w: 0.7, h: 0.5 } },
       hs: { id: 'take_' + id, label: STARLOCK_DATA.ITEMS[id].name, showIf: { all: ['inchest_' + id] }, action: { type: 'takeFromChest', item: id } } });
   }
-  return { walls, lights, obstacles, faces, sync, update, hs: CRYO_HS, extra };
+  return { walls, lights, obstacles, faces, sync, update, hs: CRYO_HS, extra, bayDoor };
 }
