@@ -65,7 +65,8 @@ const Typewriter = (() => {
   function type(el, text, opts = {}) {
     if (!el) return Promise.resolve();
     text = text == null ? "" : String(text);
-    const speed = opts.speed != null ? opts.speed : 22;
+    // window.STARLOCK_TYPE_SPEED (set by the page) scales every delay: < 1 types faster
+    const speed = (opts.speed != null ? opts.speed : 22) * (window.STARLOCK_TYPE_SPEED || 1);
 
     // Cancel any in-flight typing on this element.
     if (el._typewriterCancel) {

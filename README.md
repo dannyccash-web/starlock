@@ -66,6 +66,7 @@ js/3d/art.js             helpers that map the art onto 3D parts
 js/3d/materials.js       light strips, LEDs, glass, ceiling-beam steel
 textures/art/            room textures generated from the art (+ _n normal maps)
 textures/ui/             start-screen frame, combination-lock close-up
+fonts/                   Lekton, the game's typeface (SIL Open Font License)
 tools/                   the scripts that build textures/ (extract_art.py, extract_lab.py, artlib.py)
 Images/                  source art, item icons and close-ups
 audio/                   soundtrack and sound effects

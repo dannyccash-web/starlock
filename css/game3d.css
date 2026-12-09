@@ -1,5 +1,12 @@
 /* Starlock — additions to css/style.css for the 3D game */
 
+/* ---- typeface: Lekton (SIL Open Font License, fonts/OFL.txt), used for all game text ---- */
+@font-face { font-family: "Lekton"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/lekton-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Lekton"; font-style: normal; font-weight: 700; font-display: swap; src: url("../fonts/lekton-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Lekton"; font-style: italic; font-weight: 400; font-display: swap; src: url("../fonts/lekton-latin-400-italic.woff2") format("woff2"); }
+:root { --font-game: "Lekton", "Courier New", monospace; --font-mono: var(--font-game); }
+body, body *, body *::before, body *::after { font-family: var(--font-game) !important; }
+
 #view3d { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: block; cursor: default; }
 #view3d.hot { cursor: pointer; }
 .cursor-equipped #view3d, .cursor-equipped #view3d.hot { cursor: inherit; }
