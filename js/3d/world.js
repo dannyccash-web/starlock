@@ -6,7 +6,8 @@ import { W, H, GAP, DOOR } from './kit.js';
 import { artMat } from './art.js';
 import { buildCryo } from './cryo.js';
 import { buildLab } from './lab.js';
-import { buildShipRoom, finishWall } from './ship.js';
+import { buildShipRoom, finishWall, doorFrame } from './ship.js';
+import { doorShape } from './kit.js';
 import { SHIP_ROOMS } from './ship_rooms.js';
 
 export const LAB_X = W + GAP;                 // the lab sits beyond cryo wall 2 (the +x wall)
@@ -52,7 +53,7 @@ export function buildWorld(scene, M) {
   const legacy = (room, wall, tex, label) => ({ room, wall, label, mat: plateMat(tex), uv: plateUV, rect: [DOOR.x0, 0, DOOR.x1, DOOR.y1], legacy: true });
   const holeSide = (roomId, key) => {
     const h = ship[roomId].holes[key];
-    return { room: roomId, wall: h.wall.g, label: h.label, mat: h.wall.mat, uv: (x, y) => h.wall.uvAt(x, y), rect: h.m, c: h.c, hole: h };
+    return { room: roomId, wall: h.wall.g, label: h.label, mat: h.wall.mat, uv: (x, y) => h.wall.uvAt(x, y), rect: h.m, c: h.c, hole: h, shipWall: h.wall };
   };
   const pairs = [
     [legacy('cryo', built.cryo.walls[1], 'cryo_wall2', 'Door — 02: Science Lab'), legacy('science_lab', built.science_lab.walls[2], 'lab_wall4', 'Door — 03: Cryo Sleep')],
@@ -142,14 +143,13 @@ function makeDoor(scene, a, b, id, M) {
   const toA = (s, x, y) => a.wall.worldToLocal(s.wall.localToWorld(new THREE.Vector3(x, y, 0)));
   const bx = [toA(b, b.rect[0], 0).x, toA(b, b.rect[2], 0).x];
   const depth = -toA(b, 0, 0).z;
-  let open, c;
-  if (a.legacy || b.legacy) {                              // the cryo/lab doorway shape, centred on that wall's door
-    const L = a.legacy ? a : b, cx = L === a ? 0 : (toA(b, 0, 0).x);
-    open = [cx + DOOR.x0, 0, cx + DOOR.x1, DOOR.y1]; c = DOOR.c;
-  } else {
-    open = [Math.max(a.rect[0], Math.min(...bx)), 0, Math.min(a.rect[2], Math.max(...bx)), Math.min(a.rect[3], b.rect[3])];
-    c = Math.min(a.c, b.c, 0.12);
-  }
+  // Every doorway is the cryo/lab doorway: the same size, chamfered at the top
+  // corners, centred on the cryo/lab door or else on where the two painted doors overlap.
+  let cx;
+  if (a.legacy) cx = 0;
+  else if (b.legacy) cx = toA(b, 0, 0).x;
+  else cx = (Math.max(a.rect[0], Math.min(...bx)) + Math.min(a.rect[2], Math.max(...bx))) / 2;
+  const open = [cx + DOOR.x0, 0, cx + DOOR.x1, DOOR.y1], c = DOOR.c;
   // the same opening in each wall's own coordinates
   const inLocal = (s) => {
     if (s === a) return open;
@@ -158,11 +158,11 @@ function makeDoor(scene, a, b, id, M) {
   };
   for (const s of [a, b]) {
     s.open = inLocal(s);
-    if (s.hole) { s.hole.final = s.open; s.hole.finalC = c; }
+    if (s.hole) { s.hole.final = s.open; s.hole.finalC = c; doorFrame(s.shipWall, (s.open[0] + s.open[2]) / 2); }
   }
 
   // the slab: the opening plus a lip hidden in the wall, in A's coordinates
-  const lip = 0.04, t = 0.045, z = -depth / 2;
+  const lip = 0.04, t = depth - 0.016, z = -depth / 2;          // as thick as the wall: flush with both faces
   const [x0, , x1, y1] = open, sx0 = x0 - lip, sx1 = x1 + lip, sy1 = y1 + lip;
   const face = (s, zf, flip) => {
     const pts = [[sx0, 0.002], [sx1, 0.002], [sx1, sy1], [sx0, sy1]];
@@ -184,7 +184,7 @@ function makeDoor(scene, a, b, id, M) {
   const edge = new THREE.Mesh(new THREE.BoxGeometry(sx1 - sx0, sy1 - 0.002, t - 0.004).translate((sx0 + sx1) / 2, (sy1 + 0.002) / 2, z), M.trimDark);
   edge.castShadow = true; slab.add(edge);
   a.wall.add(slab); scene.attach(slab);                    // drawn whenever either room is
-  lining(a.wall, open, depth, M);
+  lining(a.wall, open, c, depth, M);
 
   // slide toward the longer stretch of A's wall (the slab hides inside it)
   const dir = (x0 + x1) / 2 < 0 ? 1 : -1;
@@ -202,11 +202,13 @@ function makeDoor(scene, a, b, id, M) {
   };
 }
 
-// the doorway's lining through the wall, from A's face to B's
-function lining(wall, [x0, , x1, y1], depth, M) {
+// the doorway's lining through the wall, from A's face to B's, following its angled corners
+function lining(wall, [x0, , x1, y1], c, depth, M) {
   const t = 0.03;
-  const add = (w, h, x, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), M.jamb); m.position.set(x, y, -depth / 2); m.receiveShadow = true; wall.add(m); };
-  add(t, y1, x0 - t / 2, y1 / 2); add(t, y1, x1 + t / 2, y1 / 2);
-  add(x1 - x0 + 2 * t, t, (x0 + x1) / 2, y1 + t / 2);
-  add(x1 - x0, 0.006, (x0 + x1) / 2, 0.003);
+  const outer = doorShape(new THREE.Shape(), { x0: x0 - t, x1: x1 + t, y1: y1 + t, c: c + t * 0.414 });
+  outer.holes.push(doorShape(new THREE.Path(), { x0, x1, y1, c }, 0.002));
+  const g = new THREE.ExtrudeGeometry(outer, { depth, bevelEnabled: false, curveSegments: 1 }).translate(0, 0, -depth);
+  const m = new THREE.Mesh(g, M.jamb); m.receiveShadow = true; wall.add(m);
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.006, depth), M.jamb);
+  sill.position.set((x0 + x1) / 2, 0.003, -depth / 2); sill.receiveShadow = true; wall.add(sill);
 }

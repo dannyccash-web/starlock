@@ -150,7 +150,7 @@ function currentWall() {
 // ---------- collision: rooms, the doorway while open, furniture ----------
 function collide(nx, nz) {
   const areas = Object.values(world.rects);
-  for (const d of world.doors) if (d.open > 0.85) areas.push(d.pass);
+  for (const d of world.doors) if (d.open > 0.7) areas.push(d.pass);
   let best = null, bd = Infinity;
   for (const [x0, x1, z0, z1] of areas) {
     const cx = THREE.MathUtils.clamp(nx, x0, x1), cz = THREE.MathUtils.clamp(nz, z0, z1);
@@ -202,24 +202,31 @@ function updateWalk(dt) {
   return Math.abs(player.vTurn) > 0.01 || Math.abs(player.vWalk) > 0.01;
 }
 
-// ---------- doors: a click opens one; it closes again once you've walked on ----------
+// ---------- doors: they slide open as you walk up to them (a click opens one too) ----------
 let lastDoorSfx = -1e9;
-function openDoor(d) {
+function openDoor(d, clicked = false) {
+  if (clicked) { d.clicked = performance.now(); d.wasNear = false; }
   if (d.target === 1) return;
-  d.target = 1; d.openedFrom = player.room;
+  d.target = 1;
   if (performance.now() - lastDoorSfx > 600) { GameAudio.playDoorOpen(); lastDoorSfx = performance.now(); }
 }
 function inPass(d) { const [x0, x1, z0, z1] = d.pass; return player.x > x0 - 0.1 && player.x < x1 + 0.1 && player.z > z0 - 0.1 && player.z < z1 + 0.1; }
 function updateDoors(dt) {
   let moving = false;
+  const fx = -Math.sin(camera.rotation.y), fz = -Math.cos(camera.rotation.y);
   for (const d of world.doors) {
-    // close behind you once you're through (or once you've walked well away from it)
-    if (d.target === 1 && view.mode !== 'auto' && !inPass(d)) {
-      const dist = Math.hypot(camera.position.x - d.centre.x, camera.position.z - d.centre.z);
-      if ((player.room !== d.openedFrom && d.rooms.includes(player.room) && dist > 1.2) || dist > 5.5) d.target = 0;
-    }
+    const rx = camera.position.x - d.centre.x, rz = camera.position.z - d.centre.z, dist = Math.hypot(rx, rz);
+    const perp = Math.abs(rx * d.normal.x + rz * d.normal.z), lat = Math.abs(rx * d.tangent.x + rz * d.tangent.z);
+    const toward = -(rx * fx + rz * fz) / Math.max(dist, 1e-3);
+    // walking up to it: in front of the doorway, close, and heading for it
+    const approach = view.mode === 'walk' && d.rooms.includes(player.room) && dist < 2.1 && perp > lat * 1.6 && toward > 0.4;
+    if (dist < 2.0) d.wasNear = true;
+    // a clicked door waits for you to reach it (up to 8 s); any door closes once you're 2.2 m away
+    const waiting = d.clicked && !d.wasNear && performance.now() - d.clicked < 8000;
+    if (approach || inPass(d)) openDoor(d);
+    else if (d.target === 1 && dist > 2.2 && !waiting) { d.target = 0; d.clicked = 0; }
     if (d.open === d.target) continue;
-    d.open = d.target > d.open ? Math.min(1, d.open + dt / 0.9) : Math.max(0, d.open - dt / 0.9);
+    d.open = d.target > d.open ? Math.min(1, d.open + dt / 0.6) : Math.max(0, d.open - dt / 0.8);
     const e = d.open < 0.5 ? 2 * d.open * d.open : 1 - (-2 * d.open + 2) ** 2 / 2;
     d.slab.obj.position.copy(d.slab.base).addScaledVector(d.slab.axis, e);
     moving = true;
@@ -421,7 +428,7 @@ function activate(mesh) {
   const key = 'vol:' + world.volumes.indexOf(mesh);
   if (vol.cfg.door) {                               // doors: a click slides the door open; you walk through yourself
     if (view.mode === 'focused') exitZoom();
-    openDoor(vol.cfg.door);
+    openDoor(vol.cfg.door, true);
     return;
   }
   if (vol.cfg.zoom === false) { Engine.runHotspot(hs); return; }

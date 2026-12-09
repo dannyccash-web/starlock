@@ -207,7 +207,7 @@ export function buildCryo(root, M) {
     jk.material.roughness = 0.35; jk.material.metalness = 0.7;
     placeChest(w, 'cryo_chest001', -1.48, '001');
     placeChest(w, 'cryo_chest002', 1.52, '002');
-    blockRect(w, -W / 2, -0.5, 0, 0.13); blockRect(w, 0.5, W / 2, 0, 0.13);
+    blockRect(w, -W / 2, -0.7, 0, 0.13); blockRect(w, 0.7, W / 2, 0, 0.13);
   }
 
   // ---------------- WALL 3 — cryo pods ----------------
@@ -242,7 +242,7 @@ export function buildCryo(root, M) {
     bayDoor = { wall: w };
     placeChest(w, 'cryo_chest003', -1.49, '003');
     placeChest(w, 'cryo_chest004', 1.50, '004');
-    blockRect(w, -W / 2, -0.5, 0, 0.13); blockRect(w, 0.5, W / 2, 0, 0.13);
+    blockRect(w, -W / 2, -0.7, 0, 0.13); blockRect(w, 0.7, W / 2, 0, 0.13);
   }
 
   const wireA = wirebox.material, wireB = artMat('cryo_wirebox_b', { roughness: 0.5, metalness: 0.45 });

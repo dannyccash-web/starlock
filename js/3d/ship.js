@@ -307,7 +307,11 @@ export function finishWall(room, w) {
     for (const [a, b] of runs) if (b - a > 0.02) w.profile(w.px(a), w.px(b), [[937, 0.045], [895, 0.045], [895, 0]], soup);
     soup.mesh(w.mats(), w.g);
   }
-  for (const [a, b] of runs) if (b - a > 0.02) addObstacle(room, w, a, b, 0, 0.12);
+  // the keep-off strip stops a body's width short of each doorway so it never snags you
+  const R = 0.26, wide = final.map((h) => [h.m[0] - R, h.m[2] + R]).sort((a, b) => a[0] - b[0]);
+  let xo = -L / 2;
+  for (const [a, b] of wide) { if (a - xo > 0.02) addObstacle(room, w, xo, a, 0, 0.12); xo = Math.max(xo, b); }
+  if (L / 2 - xo > 0.02) addObstacle(room, w, xo, L / 2, 0, 0.12);
 }
 
 export function addObstacle(room, w, x0, x1, z0, z1) {
@@ -316,6 +320,33 @@ export function addObstacle(room, w, x0, x1, z0, z1) {
     minZ: Math.min(...pts.map((p) => p.z)), maxZ: Math.max(...pts.map((p) => p.z)), room: room.id });
 }
 export function addObstacleWorld(room, x0, x1, z0, z1) { room.obstacles.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, room: room.id }); }
+
+// ---------------------------------------------------------------- doorway frame
+// The cryo bay's bulkhead door frame (kit.js plateDoor), around a doorway centred at
+// x = cx on a new wall: a thin plate with the doorway cut out and a raised frame,
+// both showing this wall's painted pixels.
+export function doorFrame(w, cx) {
+  const ow = 1.29, top = 2.125, c = 0.22;
+  const hb = 0.02, ht = 2.003, hw = 1.073;
+  const outline = () => {
+    const s = new THREE.Shape();
+    s.moveTo(cx - ow / 2, 0); s.lineTo(cx + ow / 2, 0); s.lineTo(cx + ow / 2, top - c); s.lineTo(cx + ow / 2 - c, top);
+    s.lineTo(cx - ow / 2 + c, top); s.lineTo(cx - ow / 2, top - c); s.closePath(); return s;
+  };
+  const DX0 = -0.442, DX1 = 0.442, DY1 = 1.896, DC = 0.09;
+  const door = new THREE.Path();
+  door.moveTo(cx + DX0, 0.003); door.lineTo(cx + DX1, 0.003); door.lineTo(cx + DX1, DY1 - DC); door.lineTo(cx + DX1 - DC, DY1);
+  door.lineTo(cx + DX0 + DC, DY1); door.lineTo(cx + DX0, DY1 - DC); door.closePath();
+  const plate = outline(); plate.holes.push(door);
+  const frame = outline(); frame.holes.push(chamferShape([cx - hw / 2, hb, cx + hw / 2, ht], 0.13));
+  for (const [sh, depth, z] of [[plate, 0.012, 0], [frame, 0.055, 0.012]]) {
+    const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: depth > 0.02, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 1 }).translate(0, 0, z);
+    const p = g.attributes.position, uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) { const [u, v] = w.uvAt(p.getX(i), p.getY(i)); uv[i * 2] = u; uv[i * 2 + 1] = v; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const m = new THREE.Mesh(g, [w.mat, w.side]); m.castShadow = m.receiveShadow = true; w.g.add(m);
+  }
+}
 
 // ---------------------------------------------------------------- freestanding props
 const mat = (o) => new THREE.MeshStandardMaterial(o);

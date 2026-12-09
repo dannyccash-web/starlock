@@ -30,11 +30,11 @@ log monitor, backlit display) fills the view with the 3D screen and lays the gam
 own interactive UI exactly over it. The combination lock and the workbench fade in
 their close-up art over the zoomed view.
 
-**Doors** all work the same way. Every doorway is one opening, cut the same in the two walls
-it joins, with one door sliding sideways into the wall between them. Each face of the door
-shows that room's own painted door, so the label painted on it names the room beyond. Click a
-door and it slides out of the way; then walk through yourself. It closes again once you're
-through (or once you walk well away from it).
+**Doors** all work the same way. Every doorway is the cryo/lab doorway: the same size, with
+angled top corners, the same raised frame and a lining through the wall, cut identically in the
+two walls it joins. One door slides sideways into the wall between them; each face shows that
+room's own painted door, so the label painted on it names the room beyond. A door slides open
+as you walk up to it (or when you click it) and closes once you've moved on.
 
 ## How it's put together
 
